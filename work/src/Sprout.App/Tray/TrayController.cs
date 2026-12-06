@@ -22,6 +22,7 @@ internal sealed class TrayController : IDisposable
     private readonly MenuItem _pauseItem;
     private readonly List<(MenuItem Item, Mood Mood)> _moodItems = [];
     private readonly List<(MenuItem Item, GrowthStage Stage)> _stageItems = [];
+    private MenuItem? _quietItem;
     private System.Drawing.Icon? _current;
     private (Mood Mood, TaskbarTheme Taskbar, int Size, int ArtVersion)? _shown;
     private string? _tooltip;
@@ -80,10 +81,17 @@ internal sealed class TrayController : IDisposable
 
     public event Action<GrowthStage>? SimulateStageRequested;
 
+    /// <summary>Simulate mode: pretend an app went full screen (true) or left it (false).</summary>
+    public event Action<bool>? SimulateQuietRequested;
+
+    public event Action? SimulateRecapRequested;
+
     /// <summary>Simulate mode: which mood and stage the menu ticks.</summary>
     public Mood SimulatedMood { get; set; }
 
     public GrowthStage SimulatedStage { get; set; }
+
+    public bool SimulatedQuiet { get; set; }
 
     /// <summary>
     /// Shows this mood's icon and tooltip. Does nothing when neither changed, which is the
@@ -163,6 +171,17 @@ internal sealed class TrayController : IDisposable
             simulate.Items.Add(item);
         }
 
+        // For trying notifications: quiet time holds them, and the recap normally waits for evening.
+        simulate.Items.Add(new Separator());
+        _quietItem = Item("Pretend an app is full screen", () =>
+        {
+            SimulatedQuiet = !SimulatedQuiet;
+            SimulateQuietRequested?.Invoke(SimulatedQuiet);
+        });
+        _quietItem.IsCheckable = true;
+        simulate.Items.Add(_quietItem);
+        simulate.Items.Add(Item("Show the daily recap now", () => SimulateRecapRequested?.Invoke()));
+
         return simulate;
     }
 
@@ -192,6 +211,11 @@ internal sealed class TrayController : IDisposable
         foreach (var (item, stage) in _stageItems)
         {
             item.IsChecked = stage == SimulatedStage;
+        }
+
+        if (_quietItem is not null)
+        {
+            _quietItem.IsChecked = SimulatedQuiet;
         }
     }
 }

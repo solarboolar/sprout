@@ -9,6 +9,7 @@ using Sprout.App.Dev;
 using Sprout.App.Flyout;
 using Sprout.App.Health;
 using Sprout.App.Interop;
+using Sprout.App.Nudges;
 using Sprout.App.Plant;
 using Sprout.App.Settings;
 using Sprout.App.Sprites;
@@ -17,6 +18,7 @@ using Sprout.Core.Actions;
 using Sprout.Core.Apps;
 using Sprout.Core.Growth;
 using Sprout.Core.Moods;
+using Sprout.Core.Nudges;
 using Sprout.Core.Settings;
 using Sprout.Core.Time;
 using Sprout.Windows.Actions;
@@ -40,6 +42,9 @@ public partial class App : Application
     private HealthMonitor? _monitor;
     private GlobalHotkey? _hotkey;
     private FixFlow? _fixes;
+    private NudgeService? _nudgeService;
+    private ToastIdentity? _toastIdentity;
+    private readonly Dictionary<(GrowthStage Stage, Mood Mood, int ArtVersion), string?> _toastPictures = [];
     private SimulatedSampler? _simulated;
     private HealthUpdate? _latest;
     private string _plantName = string.Empty;
@@ -114,6 +119,12 @@ public partial class App : Application
         _fixes.Completed += OnFixCompleted;
         _fixes.Closed += () => TrimMemorySoon(cancel: false);
         _viewModel.FixRequested += fix => _fixes.Request(fix, near: new WindowInteropHelper(_flyout).Handle);
+
+        // Notifications offer the same fixes through the same door: "Fix it" on a nudge
+        // opens the confirm dialog and nothing else.
+        _nudgeService = CreateNudges(options, settings, simulate, nudges);
+        _fixes.Closed += () => _nudgeService.Acknowledge();
+        _viewModel.NotNowPressed += () => _nudgeService.Acknowledge();
         _flyout.Opening += OnFlyoutOpening;
         _flyout.OpenChanged += open => _monitor.SetFlyoutOpen(open);
         _flyout.OpenChanged += open => TrimMemorySoon(cancel: open);
@@ -142,6 +153,13 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _nudgeService?.Dispose(); // takes Sprout's notifications down with it
+        if (_simulated is not null)
+        {
+            // Simulate mode leaves nothing behind in the Start menu.
+            _toastIdentity?.Remove();
+        }
+
         _hotkey?.Dispose();
         _monitor?.Dispose(); // saves the plant
         _tray?.Dispose();
@@ -180,7 +198,78 @@ public partial class App : Application
             _tray.SimulatedStage = stage;
             monitor.SampleNow();
         };
+
+        simulated.Quiet = options.Quiet;
+        _tray.SimulatedQuiet = options.Quiet;
+        _tray.SimulateQuietRequested += quiet =>
+        {
+            simulated.Quiet = quiet;
+            monitor.SampleNow();
+        };
+        _tray.SimulateRecapRequested += () => _nudgeService?.ShowRecapNow();
         return monitor;
+    }
+
+    /// <summary>Notifications: the planner decides when, Windows shows them, and every button comes back here.</summary>
+    private NudgeService CreateNudges(AppOptions options, SproutSettings settings, bool simulate, NudgePause pause)
+    {
+        var icon = _sprites!.Library.TrayIconFile(Mood.Thriving, TaskbarTheme.Dark);
+        var identity = simulate ? ToastIdentity.Simulated(icon) : ToastIdentity.Live(icon);
+        _toastIdentity = identity;
+
+        var nudgeSettings = settings.Nudges;
+        NudgeOptions? timing = null;
+        if (options.FastNudges)
+        {
+            // For trying things out: seconds where a real day has minutes.
+            timing = new NudgeOptions { ShowsFor = TimeSpan.FromSeconds(5), SettleAfterQuiet = TimeSpan.FromSeconds(5) };
+            nudgeSettings = nudgeSettings with { MinimumGapPerProblem = TimeSpan.FromMinutes(1) };
+        }
+
+        if (nudgeSettings.Enabled || nudgeSettings.NightlyRecapAt is not null)
+        {
+            // Windows only shows banners from an app it knows from the Start menu, and it takes
+            // a moment to notice a new shortcut. So write it now, well before the first nudge.
+            Task.Run(identity.EnsureRegistered);
+        }
+
+        var service = new NudgeService(
+            new NudgePlanner(settings.PlantName, timing),
+            nudgeSettings,
+            pause,
+            () => new WindowsToastSender(identity),
+            action => Dispatcher.BeginInvoke(action),
+            settings.PlantName,
+            simulate,
+            ToastPicture);
+
+        service.FixRequested += fix => _fixes!.Request(fix);
+        service.WhyRequested += () =>
+        {
+            OpenFlyout();
+            _viewModel!.ShowWhy();
+        };
+        service.OpenRequested += OpenFlyout;
+        service.Sent += () => TrimMemorySoon(cancel: false);
+        return service;
+    }
+
+    /// <summary>The character's picture for a notification, saved once per stage, mood and art version.</summary>
+    private string? ToastPicture(GrowthStage stage, Mood mood)
+    {
+        if (_sprites is null)
+        {
+            return null;
+        }
+
+        var key = (stage, mood, _sprites.Version);
+        if (!_toastPictures.TryGetValue(key, out var path) || (path is not null && !File.Exists(path)))
+        {
+            path = ToastArt.Save(_sprites.Sprite(stage, mood), $"{stage}-{mood}".ToLowerInvariant());
+            _toastPictures[key] = path;
+        }
+
+        return path;
     }
 
     /// <summary>What carries a confirmed fix out.</summary>
@@ -204,6 +293,7 @@ public partial class App : Application
         if (result.Succeeded)
         {
             _monitor?.RecordFix(fix); // the plant grows a little, and the gauges catch up
+            _nudgeService?.RecordFix();
         }
         else
         {
@@ -264,6 +354,9 @@ public partial class App : Application
         _sprites.RefreshIfChanged();
         _artCheckedAt = Environment.TickCount64;
 
+        // Whoever opens the flyout sees the problem there: no need to nudge about it as well.
+        _nudgeService?.Acknowledge();
+
         if (_latest is { } latest)
         {
             _viewModel.Apply(latest);
@@ -292,6 +385,7 @@ public partial class App : Application
         }
 
         _tray.Show(update.Result.Mood, FlyoutState.From(update, _plantName).Tooltip);
+        _nudgeService?.OnHealth(update, userIsLooking: _flyout.IsVisible || _fixes?.IsOpen == true);
 
         if (_openWhenReady)
         {

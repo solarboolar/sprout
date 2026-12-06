@@ -70,6 +70,7 @@ changing them; if a change is needed, keep it additive and call it out.
 | `Actions/` | `FixOffer` types, `IAppActions`, `ActionResult`, `IProtectedProcessPolicy`, `ProtectedProcessDefaults` |
 | `Growth/` | `GrowthStage`, `PlantState`, `IGrowthTracker` |
 | `History/` | `MinuteSample`, `IMinuteAggregator`, `IHistoryStore`, `ILeakDetector` |
+| `Nudges/` | `NudgePlanner` (when a mood becomes a notification), `Nudge`, `NudgeText`, `DayTally`, `RecapPlanner` |
 | `Sharing/` | `StatusDocument`, `StatusJson` (status.json for AI agents) |
 | `Settings/` | `SproutSettings`, `SettingsJson` |
 | `Simulation/` | `FakeClock`, `FakeSensors`, `Scenarios` (one per mood) |
