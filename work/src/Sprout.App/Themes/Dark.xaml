@@ -1,0 +1,28 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Sprout's own palette: warm paper, leaf green, terracotta. Dark version. -->
+    <SolidColorBrush x:Key="WindowBrush" Color="#1E201D" />
+    <SolidColorBrush x:Key="CardBrush" Color="#282B27" />
+    <SolidColorBrush x:Key="OutlineBrush" Color="#3A3E38" />
+    <SolidColorBrush x:Key="TextBrush" Color="#F1EFE8" />
+    <SolidColorBrush x:Key="MutedBrush" Color="#ABA89E" />
+    <SolidColorBrush x:Key="TrackBrush" Color="#383C36" />
+    <SolidColorBrush x:Key="HoverBrush" Color="#30342F" />
+    <SolidColorBrush x:Key="PressedBrush" Color="#3A3E38" />
+
+    <SolidColorBrush x:Key="AccentBrush" Color="#7CC98A" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#92D69E" />
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#10220F" />
+
+    <SolidColorBrush x:Key="FineBrush" Color="#6FBF7A" />
+    <SolidColorBrush x:Key="WatchBrush" Color="#E3AC3F" />
+    <SolidColorBrush x:Key="BadBrush" Color="#EC7B68" />
+    <SolidColorBrush x:Key="WatchTintBrush" Color="#3D331A" />
+    <SolidColorBrush x:Key="BadTintBrush" Color="#43261F" />
+
+    <SolidColorBrush x:Key="TileThrivingBrush" Color="#293A2A" />
+    <SolidColorBrush x:Key="TileWiltedBrush" Color="#37361F" />
+    <SolidColorBrush x:Key="TileScorchedBrush" Color="#44291F" />
+    <SolidColorBrush x:Key="TileDrowsyBrush" Color="#2A2D3D" />
+    <SolidColorBrush x:Key="TileRootBoundBrush" Color="#3B3023" />
+</ResourceDictionary>

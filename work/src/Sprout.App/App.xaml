@@ -1,6 +1,7 @@
 <Application x:Class="Sprout.App.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             StartupUri="MainWindow.xaml">
+             ShutdownMode="OnExplicitShutdown">
+    <!-- No main window: Sprout lives in the tray and quits only from its menu. -->
     <Application.Resources />
 </Application>

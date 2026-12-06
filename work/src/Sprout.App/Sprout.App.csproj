@@ -7,10 +7,28 @@
     <RootNamespace>Sprout.App</RootNamespace>
     <AssemblyName>Sprout</AssemblyName>
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- LibraryImport generates marshalling code that needs this. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="H.NotifyIcon.Wpf" Version="2.4.1" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Sprout.Core\Sprout.Core.csproj" />
     <ProjectReference Include="..\Sprout.Windows\Sprout.Windows.csproj" />
     <ProjectReference Include="..\Sprout.Storage\Sprout.Storage.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The built-in sprite pack goes next to Sprout.exe as loose files, so SpriteLibrary can
+         read it like any other pack folder. Only what the app shows: no SVG sources. -->
+    <Content Include="..\..\assets\sprites\**\*.png;..\..\assets\sprites\**\*.ico;..\..\assets\sprites\pack.json"
+             Link="sprites\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Lets the Windows tests check the flyout's logic without showing a window. -->
+    <InternalsVisibleTo Include="Sprout.Windows.Tests" />
   </ItemGroup>
 </Project>

@@ -16,6 +16,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Sprout.Windows\Sprout.Windows.csproj" />
+    <!-- The tray app, for the tests in App/ (flyout logic, placement, hotkey, sprites). -->
+    <ProjectReference Include="..\..\src\Sprout.App\Sprout.App.csproj" />
   </ItemGroup>
 
   <ItemGroup>
