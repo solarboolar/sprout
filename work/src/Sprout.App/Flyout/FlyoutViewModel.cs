@@ -1,0 +1,212 @@
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Sprout.App.Health;
+using Sprout.Core.Actions;
+using Sprout.Core.Growth;
+using Sprout.Core.Moods;
+
+namespace Sprout.App.Flyout;
+
+/// <summary>
+/// The flyout's state and buttons. It holds no window and needs no UI thread of its own,
+/// so tests can drive it directly.
+/// </summary>
+internal sealed class FlyoutViewModel : ObservableObject
+{
+    /// <summary>The space the character gets, in device-independent pixels.</summary>
+    private const double SpriteBox = 96;
+
+    private readonly string _plantName;
+    private readonly Func<GrowthStage, Mood, ImageSource?> _spriteFor;
+    private ProblemSnooze? _snooze;
+    private bool _problemHidden;
+
+    /// <param name="spriteFor">Finds the character's picture; null in tests that don't care about art.</param>
+    public FlyoutViewModel(string plantName, Func<GrowthStage, Mood, ImageSource?>? spriteFor = null)
+    {
+        _plantName = plantName;
+        _spriteFor = spriteFor ?? ((_, _) => null);
+        State = FlyoutState.Starting(plantName);
+
+        FixCommand = new RelayCommand(Fix);
+        WhyCommand = new RelayCommand(ToggleWhy);
+        NotNowCommand = new RelayCommand(NotNow);
+        ReportCommand = new RelayCommand(OpenReport);
+        SettingsCommand = new RelayCommand(OpenSettings);
+    }
+
+    /// <summary>
+    /// Raised when the user presses Fix. The confirm dialog (the next step) subscribes here;
+    /// nothing is ever run from the flyout itself (CLAUDE.md, hard rule 1).
+    /// </summary>
+    public event Action<FixOffer>? FixRequested;
+
+    public event Action? ReportRequested;
+
+    public event Action? SettingsRequested;
+
+    public FlyoutState State { get; private set; }
+
+    public ImageSource? Sprite { get; private set; }
+
+    public double SpriteWidth { get; private set; } = SpriteBox;
+
+    public double SpriteHeight { get; private set; } = SpriteBox;
+
+    /// <summary>Simulate mode: the readings are made up, and the flyout says so.</summary>
+    public bool IsSimulated { get; init; }
+
+    /// <summary>Bottom-right corner: the hotkey, or why it isn't working.</summary>
+    public string FooterNote { get; private set; } = string.Empty;
+
+    /// <summary>A short line under the card, e.g. after pressing a button that isn't built yet.</summary>
+    public string? Notice { get; private set; }
+
+    public bool HasNotice => !string.IsNullOrEmpty(Notice);
+
+    public bool IsWhyOpen { get; private set; }
+
+    public string WhyButtonText => IsWhyOpen ? "Hide details" : "Why?";
+
+    public bool HasWhy => State.Why is not null;
+
+    /// <summary>The problem card shows unless there is no problem or the user said "Not now".</summary>
+    public bool ProblemVisible => State.Problem is not null && !_problemHidden;
+
+    public bool HasFix => State.Problem?.HasFix == true;
+
+    public IRelayCommand FixCommand { get; }
+
+    public IRelayCommand WhyCommand { get; }
+
+    public IRelayCommand NotNowCommand { get; }
+
+    public IRelayCommand ReportCommand { get; }
+
+    public IRelayCommand SettingsCommand { get; }
+
+    /// <summary>Shows a new reading.</summary>
+    public void Apply(HealthUpdate update)
+    {
+        State = FlyoutState.From(update, _plantName);
+        _problemHidden = State.Problem is { } problem
+            && _snooze is not null
+            && NotNowPolicy.StillHidden(_snooze, problem.Key, State.At);
+
+        if (!ProblemVisible || !HasWhy)
+        {
+            IsWhyOpen = false;
+        }
+
+        LoadSprite();
+        Refresh();
+    }
+
+    /// <summary>Call after the art on disk changed.</summary>
+    public void ReloadSprite()
+    {
+        LoadSprite();
+        Refresh();
+    }
+
+    /// <summary>Each time the flyout opens it starts tidy: details closed, old notices gone.</summary>
+    public void ResetForOpening()
+    {
+        IsWhyOpen = false;
+        Notice = null;
+        Refresh();
+    }
+
+    public void ShowNotice(string text)
+    {
+        Notice = text;
+        Refresh();
+    }
+
+    public void SetFooterNote(string text)
+    {
+        FooterNote = text;
+        Refresh();
+    }
+
+    private void Fix()
+    {
+        if (State.Problem?.Fix is not { } fix)
+        {
+            return;
+        }
+
+        if (FixRequested is { } handler)
+        {
+            handler(fix);
+            return;
+        }
+
+        ShowNotice($"“{fix.Title}” will ask you to confirm first. That step isn't built yet, so nothing was changed.");
+    }
+
+    private void ToggleWhy()
+    {
+        if (!HasWhy)
+        {
+            return;
+        }
+
+        IsWhyOpen = !IsWhyOpen;
+        Refresh();
+    }
+
+    private void NotNow()
+    {
+        if (State.Problem is not { } problem)
+        {
+            return;
+        }
+
+        _snooze = new ProblemSnooze(problem.Key, State.At);
+        _problemHidden = true;
+        IsWhyOpen = false;
+        Notice = null;
+        Refresh();
+    }
+
+    private void OpenReport()
+    {
+        if (ReportRequested is { } handler)
+        {
+            handler();
+            return;
+        }
+
+        ShowNotice("The report isn't built yet. It arrives in a later step.");
+    }
+
+    private void OpenSettings()
+    {
+        if (SettingsRequested is { } handler)
+        {
+            handler();
+            return;
+        }
+
+        ShowNotice("Settings aren't built yet. They arrive in a later step.");
+    }
+
+    private void LoadSprite()
+    {
+        Sprite = _spriteFor(State.Stage, State.Mood);
+        if (Sprite is BitmapSource { PixelWidth: > 0, PixelHeight: > 0 } bitmap)
+        {
+            // Pixel art stays sharp only at whole-number scales: 32 px art is shown at 3x.
+            var largest = Math.Max(bitmap.PixelWidth, bitmap.PixelHeight);
+            var scale = largest <= SpriteBox ? Math.Floor(SpriteBox / largest) : SpriteBox / largest;
+            SpriteWidth = bitmap.PixelWidth * scale;
+            SpriteHeight = bitmap.PixelHeight * scale;
+        }
+    }
+
+    /// <summary>The state is replaced as a whole, so every binding is asked to look again.</summary>
+    private void Refresh() => OnPropertyChanged(string.Empty);
+}
