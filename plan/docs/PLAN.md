@@ -160,6 +160,31 @@ and protected processes can't be selected.
 **Done when:** a simulated Wilted mood produces a toast whose Fix button opens the
 confirm flow, and nudges stay quiet during a full-screen video.
 
+**As built** (defaults chosen to get it working; all easy to change):
+
+- The rules live in `Sprout.Core/Nudges` (`NudgePlanner`, `RecapPlanner`) and are
+  tested with a fake clock. The Windows side is `Sprout.App/Nudges`.
+- No library: Sprout calls Windows' notification API directly and writes its own
+  Start-menu shortcut carrying the AppUserModelID (`Sprout.lnk`). Without that
+  shortcut Windows files the notifications away without showing a banner.
+- A "problem" is one mood. The first nudge comes after the mood has shown for
+  1 minute. While the same problem goes on, reminders back off: 30 min, 2 h,
+  then every 8 h.
+- No nudge while the flyout or the confirm dialog is open, and opening the flyout
+  or pressing "Not now" there counts as having been told.
+- "Fix it" opens the confirm dialog only if that fix is still on offer; otherwise
+  it opens the flyout. "Why?" opens the flyout with the numbers showing.
+- A nudge is taken off the screen when its problem ends, and all of them when
+  Sprout closes. Nudges are silent.
+- The line under the text is always "Fix it asks you first.": Windows shows four
+  lines and cuts the rest, so it must not grow with an app's name.
+- The recap counts time since Sprout started that day (it will read history once
+  Part 6 exists), skips problems shorter than a minute, and needs 10 minutes of
+  watching before it has anything to say.
+- Simulate mode is a separate app to Windows ("Sprout (simulated)"), says the
+  readings are made up, and removes its shortcut on exit. For trying nudges:
+  `--fast-nudges`, `--quiet`, and two items in the tray's Simulate menu.
+
 ## Part 6: History and report (`Sprout.App` + `Sprout.Core`)
 
 **What it does:** remembers the week and explains it.
