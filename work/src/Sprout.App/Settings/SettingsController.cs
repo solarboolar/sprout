@@ -111,7 +111,7 @@ internal sealed class SettingsController
     public void ShowStartupState(StartupState state, bool failed = false) => _viewModel?.ShowStartupState(state, failed);
 
     /// <summary>The window's save: write the change, then tell the app.</summary>
-    private SproutSettings? Save(Func<SproutSettings, SproutSettings> change)
+    internal SproutSettings? Save(Func<SproutSettings, SproutSettings> change)
     {
         if (!SettingsStore.TryUpdate(change, out var saved, _path))
         {
