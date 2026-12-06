@@ -311,8 +311,11 @@ correctly with a fake clock in tests.
 ## Part 10: Performance, packaging and release
 
 - Measure Sprout's own CPU/RAM over an hour; meet the budget in CLAUDE.md.
-- `dotnet publish` self-contained single file, win-x64 (and win-arm64).
-- Installer + auto-updates: Velopack (or Inno Setup).
+- `dotnet publish` self-contained, win-x64 (done: `work/installer/build.ps1`; win-arm64
+  runs the x64 build, a native one can come later).
+- Installer: Inno Setup, per user, no admin (done: `work/installer/`, released by
+  `.github/workflows/release.yml`). Auto-updates: not yet; the optional update check
+  is its own piece of work.
 - Code signing to avoid SmartScreen warnings (e.g. Azure Trusted Signing).
 - Licensing/payments only if you decide to sell it: add later, offline grace period.
 - Audit the release build with REA before publishing (see `plan/docs/REA.md`).

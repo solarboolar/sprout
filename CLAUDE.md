@@ -53,6 +53,7 @@ D:\Projects\Sprout\
       Sprout.Core.Tests/    # net10.0: runs anywhere, including cloud threads
       Sprout.Windows.Tests/ # Windows-only: run on a real PC
     assets/             # original character sprites and icons
+    installer/          # Sprout-Setup.exe: Inno Setup script, build + try-out scripts
 ```
 
 ### The shared contract (`work/src/Sprout.Core`)
@@ -126,6 +127,9 @@ testing actions there, use safe test targets, never the user's real apps or file
   builds everything and runs *all* tests (including `Sprout.Windows.Tests`), and a
   Linux job mirrors cloud threads. A PR isn't done until both are green. Cloud
   threads: the Windows job is how your Windows tests get run.
+- **Releases** (`.github/workflows/release.yml`): a version tag builds
+  `Sprout-Setup.exe`, tries it on a clean Windows runner and attaches it to a GitHub
+  Release. Details in `work/installer/README.md`. Never tag or release without the owner's OK.
 - Small commits, one feature at a time, with clear messages.
 
 ## Using REA
