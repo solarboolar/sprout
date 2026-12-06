@@ -134,6 +134,22 @@ public class AppPiecesTests
     }
 
     [Fact]
+    public void The_first_tray_click_ever_opens_the_flyout()
+    {
+        // Never closed by focus loss: nothing to guard against, however long Windows has been up.
+        Assert.False(FlyoutWindow.ClosedJustNow(nowMs: 0, closedByFocusLossAtMs: null));
+        Assert.False(FlyoutWindow.ClosedJustNow(nowMs: long.MaxValue, closedByFocusLossAtMs: null));
+    }
+
+    [Fact]
+    public void The_click_that_closed_the_flyout_does_not_open_it_again()
+    {
+        Assert.True(FlyoutWindow.ClosedJustNow(nowMs: 10_050, closedByFocusLossAtMs: 10_000));
+        Assert.False(FlyoutWindow.ClosedJustNow(nowMs: 10_300, closedByFocusLossAtMs: 10_000));
+        Assert.False(FlyoutWindow.ClosedJustNow(nowMs: 60_000, closedByFocusLossAtMs: 10_000));
+    }
+
+    [Fact]
     public void Pausing_nudges_lasts_an_hour_and_can_be_ended_early()
     {
         var clock = new FakeClock(new DateTimeOffset(2026, 5, 1, 10, 0, 0, TimeSpan.Zero));

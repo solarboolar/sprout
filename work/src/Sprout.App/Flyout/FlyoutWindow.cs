@@ -15,11 +15,14 @@ internal sealed class FlyoutWindow : Window
     /// <summary>Space between the flyout and the taskbar or screen edge, at 100% scaling.</summary>
     private const int GapAt100Percent = 12;
 
+    /// <summary>A click this soon after a focus-loss close is the click that closed it.</summary>
+    private const int ReopenGuardMs = 300;
+
     private readonly FlyoutView _view;
     private readonly Func<PixelRect?> _iconRect;
     private readonly Func<bool> _wantsDark;
     private readonly bool _keepOpen;
-    private long _closedByFocusLossAt = long.MinValue;
+    private long? _closedByFocusLossAt;
 
     /// <param name="iconRect">Where the tray icon is right now, or null when Windows can't say.</param>
     /// <param name="wantsDark">Asked each time the flyout opens, so it follows a theme change.</param>
@@ -57,6 +60,9 @@ internal sealed class FlyoutWindow : Window
         };
     }
 
+    /// <summary>Raised just before the flyout shows, so its contents can be brought up to date.</summary>
+    public event Action? Opening;
+
     /// <summary>Raised when the flyout was shown or hidden.</summary>
     public event Action<bool>? OpenChanged;
 
@@ -74,7 +80,7 @@ internal sealed class FlyoutWindow : Window
             return;
         }
 
-        if (Environment.TickCount64 - _closedByFocusLossAt < 300)
+        if (ClosedJustNow(Environment.TickCount64, _closedByFocusLossAt))
         {
             return;
         }
@@ -82,8 +88,13 @@ internal sealed class FlyoutWindow : Window
         Open();
     }
 
+    /// <summary>True when the flyout closed by losing focus so recently that this click caused it.</summary>
+    internal static bool ClosedJustNow(long nowMs, long? closedByFocusLossAtMs) =>
+        closedByFocusLossAtMs is { } closedAt && nowMs - closedAt < ReopenGuardMs;
+
     public void Open()
     {
+        Opening?.Invoke();
         _view.ApplyTheme(_wantsDark());
         Background = _view.WindowBrush;
         ViewModel.ResetForOpening();

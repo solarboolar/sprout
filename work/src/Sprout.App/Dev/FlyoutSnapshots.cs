@@ -39,7 +39,56 @@ internal static class FlyoutSnapshots
             }
         }
 
+        files.Add(SaveTrayIcons(folder, sprites));
         return files;
+    }
+
+    /// <summary>
+    /// Every mood's tray icon on a dark and a light taskbar strip: the 32 px frame enlarged
+    /// so it can be judged, with the 16 px frame at its real size beside it.
+    /// </summary>
+    public static string SaveTrayIcons(string folder, SpriteImages sprites)
+    {
+        const int Cell = 112;
+        const int Strip = 96;
+        var moods = Enum.GetValues<Mood>();
+        var taskbars = new[] { TaskbarTheme.Dark, TaskbarTheme.Light };
+
+        using var sheet = new System.Drawing.Bitmap(moods.Length * Cell, taskbars.Length * Strip);
+        using (var graphics = System.Drawing.Graphics.FromImage(sheet))
+        {
+            // Pixel art: enlarge without smoothing.
+            graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+            graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+
+            for (var row = 0; row < taskbars.Length; row++)
+            {
+                var back = taskbars[row] == TaskbarTheme.Dark
+                    ? System.Drawing.Color.FromArgb(0x1C, 0x20, 0x22)
+                    : System.Drawing.Color.FromArgb(0xE8, 0xEC, 0xF0);
+                using var brush = new System.Drawing.SolidBrush(back);
+                graphics.FillRectangle(brush, 0, row * Strip, sheet.Width, Strip);
+
+                for (var column = 0; column < moods.Length; column++)
+                {
+                    using var large = sprites.TrayIcon(moods[column], taskbars[row], 32);
+                    using var small = sprites.TrayIcon(moods[column], taskbars[row], 16);
+                    if (large is null || small is null)
+                    {
+                        continue;
+                    }
+
+                    using var largeBitmap = large.ToBitmap();
+                    using var smallBitmap = small.ToBitmap();
+                    graphics.DrawImage(largeBitmap, (column * Cell) + 12, (row * Strip) + 16, 64, 64);
+                    graphics.DrawImage(smallBitmap, (column * Cell) + 86, (row * Strip) + 64, 16, 16);
+                }
+            }
+        }
+
+        var path = Path.Combine(folder, "tray-icons.png");
+        sheet.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+        return path;
     }
 
     /// <summary>The flyout showing one simulated mood.</summary>

@@ -62,6 +62,11 @@ public class SpritesAndViewTests
                 Assert.NotNull(icon);
                 Assert.Equal(size, icon.Width);
                 Assert.Equal(size, icon.Height);
+
+                // Windows must be able to draw it too: a real handle, and not an empty picture.
+                Assert.NotEqual(0, icon.Handle);
+                using var drawn = icon.ToBitmap();
+                Assert.True(HasVisiblePixels(drawn), $"{mood} on a {taskbar} taskbar at {size} px draws nothing");
             }
         }
     }
@@ -165,6 +170,22 @@ public class SpritesAndViewTests
 
     private static string NoSuchFolder() =>
         Path.Combine(Path.GetTempPath(), "sprout-tests-" + Guid.NewGuid().ToString("N"));
+
+    private static bool HasVisiblePixels(System.Drawing.Bitmap bitmap)
+    {
+        for (var y = 0; y < bitmap.Height; y++)
+        {
+            for (var x = 0; x < bitmap.Width; x++)
+            {
+                if (bitmap.GetPixel(x, y).A > 0)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
 
     private static byte[] Pixels(BitmapSource bitmap)
     {
