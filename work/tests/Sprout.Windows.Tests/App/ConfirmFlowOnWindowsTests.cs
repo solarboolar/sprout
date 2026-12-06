@@ -132,6 +132,18 @@ public class ConfirmFlowOnWindowsTests(TestTargetApp targets)
 
         await viewModel.ConfirmCommand.ExecuteAsync(null);
 
+        if (WindowsAppActions.IsCurrentProcessElevated())
+        {
+            // Build agents run as administrator. Restarting from there would hand the app
+            // administrator rights, so the dialog has to say it was refused, and the app
+            // has to be exactly as it was.
+            Assert.Equal("Sprout left it alone", viewModel.Heading);
+            Assert.False(viewModel.Outcome!.HasFollowUp);
+            Assert.True(app.IsRunning);
+            Assert.Single(app.Launches());
+            return;
+        }
+
         Assert.Equal("Done", viewModel.Heading);
         app.WaitForLaunches(2);
         Assert.NotEqual(app.Pid, app.Launches()[1].Pid);
