@@ -262,6 +262,42 @@ correctly with a fake clock in tests.
 - Single instance (named mutex); a second launch opens the flyout.
 - First run: name the plant, start-with-Windows choice, tray-visibility tip.
 
+**As built** (defaults chosen to get it working; all easy to change):
+
+- The editing rules live in `Sprout.Core/Settings` (tidying a name, the two app
+  lists, the recap time, the simple limits, and which parts of the settings
+  changed) and are tested everywhere. The windows are `Sprout.App/Settings` and
+  `Sprout.App/Onboarding`.
+- **Settings save as you go.** There is no OK or Cancel: each change is written
+  to settings.json at once and the running app follows it without a restart
+  (name, hotkey, theme, nudges, limits, both app lists, project folders). Each
+  save changes only its own setting in the file as it is at that moment, so a
+  hand edit made meanwhile is kept, and the window shows it when it comes back
+  to the front. Only simulate mode waits for the next start.
+- **Start with Windows** is one value under the current user's `Run` key: no
+  admin, and unticking removes it. If the user switched Sprout off in Windows'
+  own Startup apps list, that switch wins and Settings says so. Simulate mode
+  saves the choice but never tells Windows. A development build never repoints
+  an existing entry at itself.
+- **Reminders** about a problem that stays: less often each time (the default,
+  as before), at the same pace, or only once. The gap is 15 or 30 minutes, 1 or
+  2 hours. The daily recap is off until ticked and then suggests 21:00. "Not
+  now" in the flyout stays at 30 minutes and has no setting.
+- **Never quit** takes a program name ("code.exe") or a full path; Browse adds
+  the name, which still fits after the program updates into a new folder.
+  **Allowed to be busy** needs a full path, because that is how the mood engine
+  tells apps apart, and what is added here is allowed always. The built-in
+  protections can't be switched off.
+- **Advanced** shows seven limits (when Wilted, Scorched, Drowsy and Root-bound
+  start). The matching "recovered" values keep their distance by themselves.
+  After a change the mood engine starts its timing afresh. The other thresholds
+  stay in settings.json for hand editing.
+- **The welcome** is three small steps: name, start with Windows (suggested, but
+  only saved when Next is pressed), and how to keep the tray icon in view, with
+  a button that opens Windows' taskbar settings. Closing it early counts as
+  shown. It opens by itself on the first live run only, and again from Settings.
+- Local AI sharing has no switch yet; Part 9 adds it with the feature.
+
 ## Part 9: Local AI sharing (`Sprout.Mcp`, opt-in)
 
 **What it does:** lets Claude (or any MCP client) ask "why is my PC slow?".
