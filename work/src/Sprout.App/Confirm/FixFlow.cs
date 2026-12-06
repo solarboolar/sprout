@@ -13,7 +13,6 @@ internal sealed class FixFlow
 {
     private readonly IAppActions _actions;
     private readonly Func<bool> _wantsDark;
-    private readonly string _plantName;
     private ConfirmWindow? _open;
 
     /// <param name="wantsDark">Asked each time a dialog opens, so it follows a theme change.</param>
@@ -21,8 +20,11 @@ internal sealed class FixFlow
     {
         _actions = actions;
         _wantsDark = wantsDark;
-        _plantName = plantName;
+        PlantName = plantName;
     }
+
+    /// <summary>The name the dialog asks in. A dialog already on screen keeps the name it opened with.</summary>
+    public string PlantName { get; set; }
 
     /// <summary>Raised after a confirmed fix ran, with what came of it. Never raised for a cancel.</summary>
     public event Action<FixOffer, ActionResult>? Completed;
@@ -46,7 +48,7 @@ internal sealed class FixFlow
             return;
         }
 
-        var viewModel = new ConfirmViewModel(fix, _actions, _plantName, Clipboard.SetText);
+        var viewModel = new ConfirmViewModel(fix, _actions, PlantName, Clipboard.SetText);
         viewModel.Completed += (done, result) => Completed?.Invoke(done, result);
 
         var window = new ConfirmWindow(viewModel, _wantsDark(), near);

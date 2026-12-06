@@ -182,6 +182,16 @@ internal sealed class LiveReportData : IReportData
 
     public void SetScanFolders(IReadOnlyList<string> folders)
     {
+        var chosen = UseScanFolders(folders);
+        SettingsStore.Update(settings => settings with { CleanupScanFolders = chosen }, _settingsPath);
+    }
+
+    /// <summary>
+    /// The folder list was changed somewhere else (the settings window, or the file by hand)
+    /// and is already saved: search these from now on. Returns the list as it is used.
+    /// </summary>
+    public IReadOnlyList<string> UseScanFolders(IReadOnlyList<string> folders)
+    {
         IReadOnlyList<string> chosen = [.. folders
             .Where(folder => !string.IsNullOrWhiteSpace(folder))
             .Select(folder => folder.Trim())
@@ -189,11 +199,14 @@ internal sealed class LiveReportData : IReportData
 
         lock (_gate)
         {
-            _scanFolders = chosen;
-            _leftovers = null;
+            if (!chosen.SequenceEqual(_scanFolders, StringComparer.OrdinalIgnoreCase))
+            {
+                _scanFolders = chosen;
+                _leftovers = null; // measured for the old list
+            }
         }
 
-        SettingsStore.Update(settings => settings with { CleanupScanFolders = chosen }, _settingsPath);
+        return chosen;
     }
 
     private static string Home(CacheHome home) => Environment.GetFolderPath(home == CacheHome.LocalAppData

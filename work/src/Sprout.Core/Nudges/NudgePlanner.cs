@@ -24,7 +24,7 @@ public sealed class NudgePlanner
 
     private readonly NudgeOptions _options;
     private readonly TimeZoneInfo _zone;
-    private readonly string _plantName;
+    private string _plantName;
     private readonly Dictionary<Mood, Track> _tracks = [];
 
     private DateTimeOffset? _lastReading;
@@ -41,6 +41,13 @@ public sealed class NudgePlanner
         {
             _tracks[mood] = new Track();
         }
+    }
+
+    /// <summary>The name in a nudge's title. The plant can be renamed while Sprout runs.</summary>
+    public string PlantName
+    {
+        get => _plantName;
+        set => _plantName = string.IsNullOrWhiteSpace(value) ? "Sprout" : value;
     }
 
     /// <summary>

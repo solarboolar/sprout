@@ -75,7 +75,11 @@ internal sealed class ReportWindow : Window
         ApplyTitleBar();
     }
 
-    private void FollowTheme()
+    /// <summary>The plant got a new name: the title bar and taskbar button follow.</summary>
+    public void ShowTitle(string title) => Title = title;
+
+    /// <summary>Checks which theme is wanted now. Called when the window comes to the front, and when the setting changes.</summary>
+    public void FollowTheme()
     {
         var dark = _wantsDark();
         if (dark != _view.IsDark)

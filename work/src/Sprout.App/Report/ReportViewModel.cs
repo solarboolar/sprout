@@ -85,7 +85,7 @@ internal sealed class ReportViewModel : ObservableObject
 
     private const double SpriteBox = 64;
 
-    private readonly string _plantName;
+    private string _plantName;
     private readonly IProtectedProcessPolicy _policy;
     private readonly Func<GrowthStage, Mood, ImageSource?> _spriteFor;
     private HistoryDigest? _digest;
@@ -294,6 +294,13 @@ internal sealed class ReportViewModel : ObservableObject
     public IRelayCommand<string?> RemoveFolderCommand { get; }
 
     // ---- feeding ------------------------------------------------------------------------
+
+    /// <summary>The plant got a new name in Settings: the heading follows.</summary>
+    public void Rename(string plantName)
+    {
+        _plantName = plantName;
+        Refresh();
+    }
 
     /// <summary>Shows a new live reading: the header and the "right now" table.</summary>
     public void ApplyLive(HealthUpdate update)

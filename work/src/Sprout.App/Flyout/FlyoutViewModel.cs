@@ -18,7 +18,7 @@ internal sealed class FlyoutViewModel : ObservableObject
     /// <summary>The space the character gets, in device-independent pixels.</summary>
     private const double SpriteBox = 96;
 
-    private readonly string _plantName;
+    private string _plantName;
     private readonly Func<GrowthStage, Mood, ImageSource?> _spriteFor;
     private ProblemSnooze? _snooze;
     private bool _problemHidden;
@@ -64,7 +64,7 @@ internal sealed class FlyoutViewModel : ObservableObject
     /// <summary>Bottom-right corner: the hotkey, or why it isn't working.</summary>
     public string FooterNote { get; private set; } = string.Empty;
 
-    /// <summary>A short line under the card, e.g. after pressing a button that isn't built yet.</summary>
+    /// <summary>A short line under the card, e.g. when something couldn't be opened.</summary>
     public string? Notice { get; private set; }
 
     public bool HasNotice => !string.IsNullOrEmpty(Notice);
@@ -104,6 +104,21 @@ internal sealed class FlyoutViewModel : ObservableObject
         }
 
         LoadSprite();
+        Refresh();
+    }
+
+    /// <summary>The plant got a new name in Settings.</summary>
+    /// <param name="latest">The most recent reading, or null before the first one.</param>
+    public void Rename(string plantName, HealthUpdate? latest)
+    {
+        _plantName = plantName;
+        if (latest is not null)
+        {
+            Apply(latest);
+            return;
+        }
+
+        State = FlyoutState.Starting(plantName);
         Refresh();
     }
 
@@ -213,7 +228,7 @@ internal sealed class FlyoutViewModel : ObservableObject
             return;
         }
 
-        ShowNotice("Settings aren't built yet. They arrive in a later step.");
+        ShowNotice("Settings can't be opened right now.");
     }
 
     private void LoadSprite()
