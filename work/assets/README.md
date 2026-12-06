@@ -15,6 +15,7 @@ See everything at once in [`contact-sheet.png`](contact-sheet.png).
 | `sprites/tray/dark/<mood>-<size>.svg` + `.png` | Tray icons for **dark** taskbars (pale edge), same sizes. |
 | `sprites/tray/<light or dark>/<mood>.ico` | The four sizes of one mood in a single `.ico`, ready for a tray icon. |
 | `sprites/cosmetics/<unlock>.svg` + `.png` | What each streak unlock looks like, on the Thriving Bloom sprite. |
+| `app/sprout.ico` | The app's own icon: `Sprout.exe`, its shortcuts and the installer. The healthy Sprout-stage plant at 16 to 256 px. It is compiled into the program, so it is not part of the sprite pack. |
 | `contact-sheet.png` | Everything side by side, on light and dark backgrounds. |
 | `tools/make_sprites.py` | The script that draws all of the above. Not part of the .NET solution. |
 
@@ -111,7 +112,7 @@ python3 work/assets/tools/make_sprites.py
 ```
 
 Needs Python 3.9+ and Pillow 10.1+ (`pip install pillow`). It rewrites every file
-under `sprites/` and the contact sheet. The same script and Pillow version always
+under `sprites/`, the app icon and the contact sheet. The same script and Pillow version always
 write the same bytes.
 
 Two ways to change a sprite:

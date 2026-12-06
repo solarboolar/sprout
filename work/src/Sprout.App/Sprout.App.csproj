@@ -8,6 +8,8 @@
     <AssemblyName>Sprout</AssemblyName>
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The icon of Sprout.exe and its shortcuts. Drawn by work/assets/tools/make_sprites.py. -->
+    <ApplicationIcon>..\..\assets\app\sprout.ico</ApplicationIcon>
     <!-- LibraryImport generates marshalling code that needs this. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>

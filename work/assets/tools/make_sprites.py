@@ -10,6 +10,8 @@ of it. This script is the single source of the art. It writes, under work/assets
   sprites/tray/<taskbar>/<mood>-<size>.svg + .png, and <mood>.ico
                                          tray icons at 16/20/24/32 px for light and
                                          dark taskbars
+  app/sprout.ico                         the app's own icon: Sprout.exe, its shortcuts
+                                         and the installer
   contact-sheet.png                      everything side by side
 
 The SVGs are the editable sources: one <g> per part (pot, face, plant, ...), one
@@ -784,7 +786,45 @@ def export_all(root: str) -> None:
     with open(os.path.join(sprites, "pack.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(PACK_MANIFEST, f, indent=2)
         f.write("\n")
+    save_app_icon(os.path.join(root, "app", "sprout.ico"))
     contact_sheet().save(os.path.join(root, "contact-sheet.png"), optimize=False)
+
+
+# --------------------------------------------------------------------------- app icon
+
+# The icon of Sprout.exe, its shortcuts and the installer. It lives outside sprites/ because
+# it is compiled into the program: unlike a sprite pack, it can't be swapped at run time.
+APP_ICON_SMALL = TRAY_SIZES      # these sizes reuse the tray icons, which were drawn for them
+APP_ICON_LARGE = [48, 256]       # these are the character itself, in whole-number pixels
+
+
+def app_icon_frames() -> List[Image.Image]:
+    """One image per icon size, smallest first: the healthy Sprout-stage plant."""
+    frames = [make_tray("thriving", size, "light").to_image() for size in APP_ICON_SMALL]
+    sprite = make_sprite("sprout", "thriving")
+    # Without the sparkles the plant can fill the icon.
+    body = {xy: colour for xy, (colour, part) in sprite.px.items() if part != "extras"}
+    xs = [x for x, _ in body]
+    ys = [y for _, y in body]
+    width, height = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
+    for size in APP_ICON_LARGE:
+        scale = size // max(width, height)
+        small = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        for (x, y), colour in body.items():
+            small.putpixel((x - min(xs), y - min(ys)), _rgb(colour) + (255,))
+        big = small.resize((width * scale, height * scale), Image.NEAREST)
+        frame = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        frame.alpha_composite(big, ((size - big.width) // 2, (size - big.height) // 2))
+        frames.append(frame)
+    return frames
+
+
+def save_app_icon(path: str) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    frames = app_icon_frames()
+    # Plain bitmaps inside the .ico, not PNGs: every tool that reads icons understands those.
+    frames[-1].save(path, format="ICO", bitmap_format="bmp",
+                    sizes=[frame.size for frame in frames], append_images=frames[:-1])
 
 
 # --------------------------------------------------------------------------- contact sheet
@@ -891,7 +931,7 @@ def main() -> None:
                         help="assets folder to write into (default: work/assets)")
     args = parser.parse_args()
     export_all(args.out)
-    print(f"Wrote sprites, tray icons and contact-sheet.png under {args.out}")
+    print(f"Wrote sprites, tray icons, the app icon and contact-sheet.png under {args.out}")
 
 
 if __name__ == "__main__":
