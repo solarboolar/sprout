@@ -23,19 +23,15 @@ public static class NudgeText
     };
 
     /// <summary>
-    /// Says what the Fix button stands for, and that it asks first: "Fix it would restart
-    /// BigBrowser, after asking you." Fix titles start with a verb ("Restart BigBrowser").
+    /// The promise under a nudge that has a Fix button. Kept this short on purpose: Windows
+    /// shows only four lines under the title and cuts the rest off mid-sentence, and the
+    /// explanation above it can take three. What the fix would do is spelled out by the
+    /// confirm dialog that "Fix it" opens.
     /// </summary>
-    public static string? FixHint(FixOffer? fix)
-    {
-        if (fix is null || string.IsNullOrWhiteSpace(fix.Title))
-        {
-            return null;
-        }
+    public const string AsksFirst = FixButton + " asks you first.";
 
-        var title = fix.Title.Trim();
-        return $"{FixButton} would {char.ToLowerInvariant(title[0])}{title[1..]}, after asking you.";
-    }
+    /// <summary>The line about the Fix button; null when there is no fix to offer.</summary>
+    public static string? FixHint(FixOffer? fix) => fix is null ? null : AsksFirst;
 
     /// <summary>The nudge for a problem mood's reading.</summary>
     public static Nudge For(MoodResult result, string plantName)

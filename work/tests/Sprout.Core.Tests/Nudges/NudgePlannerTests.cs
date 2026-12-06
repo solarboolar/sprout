@@ -62,7 +62,7 @@ public class NudgePlannerTests
     }
 
     [Fact]
-    public void The_nudge_says_what_is_wrong_and_what_fix_it_would_do()
+    public void The_nudge_says_what_is_wrong_and_that_fix_it_asks_first()
     {
         _mood = Mood.Wilted;
 
@@ -72,8 +72,16 @@ public class NudgePlannerTests
         Assert.Equal("Memory is nearly full. BigBrowser is using the most.", nudge.Body);
         var fix = Assert.IsType<RestartAppFix>(nudge.Fix);
         Assert.Equal(Scenarios.Browser, fix.App);
-        Assert.Equal("Fix it would restart BigBrowser, after asking you.", nudge.FixHint);
+        Assert.Equal("Fix it asks you first.", nudge.FixHint);
         Assert.Equal("nudge-wilted", nudge.Tag);
+    }
+
+    [Fact]
+    public void The_line_about_fix_it_fits_on_one_line_whatever_the_app_is_called()
+    {
+        // Windows cuts a notification off after four lines, so this line never grows with the app's name.
+        Assert.True(NudgeText.AsksFirst.Length <= 30);
+        Assert.StartsWith(NudgeText.FixButton, NudgeText.AsksFirst);
     }
 
     [Fact]
