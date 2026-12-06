@@ -13,6 +13,10 @@ namespace Sprout.App;
 /// Sprout.exe --snapshot folder     save pictures of the flyout and the confirm dialog, then exit
 /// Sprout.exe --simulate wilted --act-on C:\path\test.exe
 ///                                  the culprit is that program, and its fixes really run on it
+/// Sprout.exe --simulate wilted --fast-nudges
+///                                  notifications after seconds instead of minutes
+/// Sprout.exe --simulate wilted --quiet
+///                                  start as if an app were full screen (nudges are held)
 /// </code>
 /// </summary>
 /// <param name="Simulate">Use fake sensors instead of this PC's.</param>
@@ -26,6 +30,8 @@ namespace Sprout.App;
 /// on it. Without it, simulate mode only pretends to carry fixes out. For trying the whole
 /// flow on a test program; the protected-process rules apply as always.
 /// </param>
+/// <param name="FastNudges">Simulate mode only: notification waits are seconds instead of minutes.</param>
+/// <param name="Quiet">Simulate mode only: start as if an app were full screen.</param>
 internal sealed record AppOptions(
     bool Simulate = false,
     Mood? Mood = null,
@@ -33,7 +39,9 @@ internal sealed record AppOptions(
     bool OpenFlyout = false,
     bool KeepOpen = false,
     string? SnapshotFolder = null,
-    string? ActOn = null)
+    string? ActOn = null,
+    bool FastNudges = false,
+    bool Quiet = false)
 {
     public static AppOptions Parse(IReadOnlyList<string> args)
     {
@@ -88,12 +96,23 @@ internal sealed record AppOptions(
 
                     break;
 
+                case "--fast-nudges":
+                    options = options with { FastNudges = true };
+                    break;
+
+                case "--quiet":
+                    options = options with { Quiet = true };
+                    break;
+
                 // Anything else is ignored: a tray app has nowhere useful to complain at startup.
             }
         }
 
-        // Keeping the flyout open and naming a program to act on are only for simulate mode.
-        return options.Simulate ? options : options with { KeepOpen = false, ActOn = null };
+        // Keeping the flyout open, naming a program to act on and the notification aids are
+        // only for simulate mode.
+        return options.Simulate
+            ? options
+            : options with { KeepOpen = false, ActOn = null, FastNudges = false, Quiet = false };
     }
 
     public static bool TryParseMood(string? text, out Mood mood)

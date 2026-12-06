@@ -68,6 +68,7 @@ internal sealed class SimulatedSampler : IHealthSampler
     private readonly AppId? _actOn;
     private IMoodEngine _engine;
     private Mood? _pending;
+    private volatile bool _quiet;
 
     /// <param name="actOn">
     /// Development aid: the scenario's culprit becomes this program instead of a made-up
@@ -98,6 +99,16 @@ internal sealed class SimulatedSampler : IHealthSampler
         }
     }
 
+    /// <summary>
+    /// Pretends an app is (or is no longer) full screen, which is quiet time for nudges.
+    /// Safe to call from any thread.
+    /// </summary>
+    public bool Quiet
+    {
+        get => _quiet;
+        set => _quiet = value;
+    }
+
     public (SystemSnapshot Snapshot, MoodResult Result) Sample(TimeSpan sinceLast)
     {
         Mood? pending;
@@ -117,6 +128,7 @@ internal sealed class SimulatedSampler : IHealthSampler
             _clock.Advance(sinceLast);
         }
 
+        _sensors.Quiet = QuietState.Calm(default) with { FullScreenApp = _quiet };
         var snapshot = _source.Capture();
         return (snapshot, _engine.Update(snapshot));
     }

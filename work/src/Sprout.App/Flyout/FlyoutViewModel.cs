@@ -43,6 +43,9 @@ internal sealed class FlyoutViewModel : ObservableObject
     /// </summary>
     public event Action<FixOffer>? FixRequested;
 
+    /// <summary>Raised when the user presses "Not now" on the problem card.</summary>
+    public event Action? NotNowPressed;
+
     public event Action? ReportRequested;
 
     public event Action? SettingsRequested;
@@ -119,6 +122,23 @@ internal sealed class FlyoutViewModel : ObservableObject
         Refresh();
     }
 
+    /// <summary>
+    /// Opens the numbers behind the mood, as "Why?" on a notification asks for. The user
+    /// asked to see this problem, so an earlier "Not now" no longer hides it.
+    /// </summary>
+    public void ShowWhy()
+    {
+        if (State.Problem is null || !HasWhy)
+        {
+            return;
+        }
+
+        _snooze = null;
+        _problemHidden = false;
+        IsWhyOpen = true;
+        Refresh();
+    }
+
     public void ShowNotice(string text)
     {
         Notice = text;
@@ -171,6 +191,7 @@ internal sealed class FlyoutViewModel : ObservableObject
         IsWhyOpen = false;
         Notice = null;
         Refresh();
+        NotNowPressed?.Invoke();
     }
 
     private void OpenReport()
