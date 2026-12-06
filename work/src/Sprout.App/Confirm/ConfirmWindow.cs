@@ -10,18 +10,33 @@ namespace Sprout.App.Confirm;
 
 /// <summary>
 /// The window that carries the confirm dialog. It opens in the middle of the screen the
-/// mouse is on, stays above other windows until it is answered, and can be dragged aside
-/// to look at the app in question. Esc is the same as Cancel.
+/// fix was asked for on, stays above other windows until it is answered, and can be dragged
+/// aside to look at the app in question. Esc is the same as Cancel.
 /// </summary>
 internal sealed class ConfirmWindow : Window
 {
     private readonly ConfirmView _view;
     private readonly ConfirmViewModel _viewModel;
+    private readonly nint _startMonitor;
     private bool _placed;
 
-    public ConfirmWindow(ConfirmViewModel viewModel, bool dark)
+    /// <param name="near">The window the fix was asked for in, or 0. The dialog opens on that window's screen.</param>
+    public ConfirmWindow(ConfirmViewModel viewModel, bool dark, nint near = 0)
     {
         _viewModel = viewModel;
+
+        // Decided now: showing the dialog takes the focus, which hides the flyout it came from.
+        // Without a window to go by, the mouse says which screen is in use.
+        if (near != 0 && NativeMethods.IsWindowVisible(near))
+        {
+            _startMonitor = NativeMethods.MonitorFromWindow(near, NativeMethods.MONITOR_DEFAULTTONEAREST);
+        }
+        else
+        {
+            _startMonitor = NativeMethods.GetCursorPos(out var cursor)
+                ? NativeMethods.MonitorFromPoint(cursor, NativeMethods.MONITOR_DEFAULTTONEAREST)
+                : NativeMethods.MonitorFromPoint(default, NativeMethods.MONITOR_DEFAULTTOPRIMARY);
+        }
         _view = new ConfirmView { DataContext = viewModel };
         _view.ApplyTheme(dark);
 
@@ -152,19 +167,10 @@ internal sealed class ConfirmWindow : Window
             return false;
         }
 
-        // Before it is placed the dialog is off screen, so the mouse says which screen is meant:
-        // the one where Fix was just clicked.
-        nint monitor;
-        if (_placed)
-        {
-            monitor = NativeMethods.MonitorFromRect(window, NativeMethods.MONITOR_DEFAULTTONEAREST);
-        }
-        else
-        {
-            monitor = NativeMethods.GetCursorPos(out var cursor)
-                ? NativeMethods.MonitorFromPoint(cursor, NativeMethods.MONITOR_DEFAULTTONEAREST)
-                : NativeMethods.MonitorFromPoint(default, NativeMethods.MONITOR_DEFAULTTOPRIMARY);
-        }
+        // Before it is placed the dialog is off screen, so the screen chosen at the start counts.
+        var monitor = _placed
+            ? NativeMethods.MonitorFromRect(window, NativeMethods.MONITOR_DEFAULTTONEAREST)
+            : _startMonitor;
 
         var info = new MONITORINFO { cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<MONITORINFO>() };
         if (!NativeMethods.GetMonitorInfo(monitor, ref info))

@@ -112,7 +112,8 @@ public partial class App : Application
             () => WindowsTheme.WantsDark(settings.Appearance),
             settings.PlantName);
         _fixes.Completed += OnFixCompleted;
-        _viewModel.FixRequested += _fixes.Request;
+        _fixes.Closed += () => TrimMemorySoon(cancel: false);
+        _viewModel.FixRequested += fix => _fixes.Request(fix, near: new WindowInteropHelper(_flyout).Handle);
         _flyout.Opening += OnFlyoutOpening;
         _flyout.OpenChanged += open => _monitor.SetFlyoutOpen(open);
         _flyout.OpenChanged += open => TrimMemorySoon(cancel: open);
@@ -227,15 +228,15 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Starting up and drawing the flyout touch far more memory than sitting in the tray
-    /// needs. A little while after either, hand the unused part back to Windows.
+    /// Starting up and drawing the flyout or the confirm dialog touch far more memory than
+    /// sitting in the tray needs. A little while after each, hand the unused part back to Windows.
     /// </summary>
     private void TrimMemorySoon(bool cancel)
     {
         _trimTimer ??= new DispatcherTimer(TrimDelay, DispatcherPriority.Background, (_, _) =>
         {
             _trimTimer!.Stop();
-            if (_flyout?.IsVisible != true)
+            if (_flyout?.IsVisible != true && _fixes?.IsOpen != true)
             {
                 using var process = Process.GetCurrentProcess();
                 NativeMethods.SetProcessWorkingSetSize(process.Handle, -1, -1);
