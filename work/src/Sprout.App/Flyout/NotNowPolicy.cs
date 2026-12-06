@@ -20,9 +20,9 @@ internal static class NotNowPolicy
     /// </summary>
     public static bool StillHidden(ProblemSnooze snooze, string currentProblemKey, DateTimeOffset now)
     {
-        // TODO(human): this is a product decision more than a technical one. The default below
-        // hides the same problem for 30 minutes. Other reasonable answers: until the mood
-        // changes, until midnight, or longer each time it is pressed.
+        // For now the same problem stays hidden for 30 minutes. This is a product decision to
+        // come back to once the conditions are mapped out. Other reasonable answers: until the
+        // mood changes, until midnight, or longer each time it is pressed.
         return snooze.ProblemKey == currentProblemKey
             && now >= snooze.At
             && now - snooze.At < HideFor;
