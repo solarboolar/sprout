@@ -9,6 +9,7 @@ See everything at once in [`contact-sheet.png`](contact-sheet.png).
 
 | Path | What |
 |---|---|
+| `sprites/pack.json` | The manifest that makes `sprites/` a sprite pack (see "Swapping the art"). |
 | `sprites/<stage>/<mood>.svg` + `.png` | Character sprites, 32×32. Stages: `seed`, `sprout`, `sapling`, `bloom`. Moods: `thriving`, `wilted`, `scorched`, `drowsy`, `rootbound`. 20 in all. |
 | `sprites/tray/light/<mood>-<size>.svg` + `.png` | Tray icons for **light** taskbars (dark edge), at 16, 20, 24 and 32 px. |
 | `sprites/tray/dark/<mood>-<size>.svg` + `.png` | Tray icons for **dark** taskbars (pale edge), same sizes. |
@@ -33,6 +34,61 @@ Each PNG is an exact export of the same pixels.
 
 The tray icons use shape as well as colour, so moods can be told apart without
 relying on colour alone.
+
+## Swapping the art
+
+The art is a **sprite pack**: a folder of images plus an optional `pack.json`. The app
+never hard-codes a file name. It asks `SpriteLibrary` (in `work/src/Sprout.Core/Growth/`)
+for "the sprite for Sapling, Wilted" and gets back a file path. Changing the art means
+changing files in a folder. No code changes, no rebuild, no restart.
+
+**Swap one sprite.** Put a file with the same relative name in your own folder:
+
+```
+%LocalAppData%\Sprout\sprites\sapling\wilted.png
+```
+
+That one sprite is now yours; everything else still comes from the built-in art.
+Delete the file to get the original back.
+
+**Swap everything.** Copy `work/assets/sprites/` to `%LocalAppData%\Sprout\sprites\`
+and redraw what you like. Anything you leave out falls back to the built-in art.
+
+**Use your own layout.** Add a `pack.json` and describe where your files are:
+
+```jsonc
+{
+  "formatVersion": 1,
+  "name": "Cactus",
+  "author": "You",
+  "spriteSize": 48,                              // shown at whole-number scales
+  "sprite": "{mood}/{stage}.png",                // {stage}: seed sprout sapling bloom
+  "tray": "tray/{taskbar}/{mood}-{size}.png",    // {mood}: thriving wilted scorched drowsy rootbound
+  "trayIcon": null,                              // null: this pack has none, use the next pack's
+  "traySizes": [16, 24, 32],                     // {taskbar}: light dark
+  "cosmetic": "cosmetics/{unlock}.png"           // {unlock}: pot-speckled, leaf-mint, ...
+}
+```
+
+Fields you leave out keep the built-in layout. Paths must stay inside the pack folder;
+anything else is ignored and reported.
+
+How it behaves:
+
+- Packs are asked in order, user folder first, built-in second. The first one that has
+  the file wins.
+- Nothing is cached, so a replaced file is found on the next lookup.
+  `SpriteLibrary.Fingerprint()` changes when any file is added, removed or edited (it looks
+  at names, sizes and modified times, never contents), so the UI knows when to reload.
+- A broken pack (bad JSON, unknown format version) is skipped and explained by
+  `SpriteLibrary.Problems()`. Sprout keeps showing the built-in art.
+- `SpriteLibrary.Missing()` lists any mood, stage or tray size no pack covers. A test
+  checks the built-in pack has none missing.
+
+Still to do in Phase 3 (`Sprout.App`, not part of this folder): copy `work/assets/sprites/`
+next to `Sprout.exe`, create `new SpriteLibrary(SpriteLibrary.UserFolder, builtInFolder)`,
+load images through it, and check `Fingerprint()` on a slow timer (once a minute at most)
+or when the flyout opens. Until then nothing on screen uses the pack.
 
 ## Using them in the app
 
@@ -64,6 +120,9 @@ Two ways to change a sprite:
 2. Redraw an SVG by hand, for example in Inkscape or by importing the PNG into
    Aseprite, and export the PNG beside it. A re-run of the script would overwrite
    that file, so take the sprite out of the script's export list when you do.
+
+To try new art without touching this folder at all, use your own pack folder as
+described in "Swapping the art".
 
 ## Not done yet
 

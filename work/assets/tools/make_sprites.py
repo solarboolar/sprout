@@ -4,6 +4,7 @@
 Sprout is our own character: a small clay pot with a face and a plant growing out
 of it. This script is the single source of the art. It writes, under work/assets/:
 
+  sprites/pack.json                      the manifest that makes the folder a sprite pack
   sprites/<stage>/<mood>.svg + .png      32x32 character sprites (4 stages x 5 moods)
   sprites/cosmetics/<unlock>.svg + .png  what each streak unlock looks like
   sprites/tray/<taskbar>/<mood>-<size>.svg + .png, and <mood>.ico
@@ -24,6 +25,7 @@ write the same bytes. This script is not part of the .NET solution.
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import os
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
@@ -742,6 +744,23 @@ def save_sprite(canvas: Canvas, base: str, title: str) -> None:
     canvas.to_image().save(base + ".png", optimize=False)
 
 
+# pack.json makes the sprites folder a "sprite pack" the app loads at run time
+# (SpritePack / SpriteLibrary in work/src/Sprout.Core/Growth). Swapping the art means
+# swapping files in a pack folder; no code changes. Keep this in step with the paths below.
+PACK_MANIFEST = {
+    "formatVersion": 1,
+    "name": "Sprout (built-in)",
+    "author": "Sprout",
+    "description": "The original potted-plant art. Copy this folder to start a pack of your own.",
+    "spriteSize": SIZE,
+    "sprite": "{stage}/{mood}.png",
+    "tray": "tray/{taskbar}/{mood}-{size}.png",
+    "trayIcon": "tray/{taskbar}/{mood}.ico",
+    "traySizes": TRAY_SIZES,
+    "cosmetic": "cosmetics/{unlock}.png",
+}
+
+
 def export_all(root: str) -> None:
     sprites = os.path.join(root, "sprites")
     for stage in STAGES:
@@ -762,6 +781,9 @@ def export_all(root: str) -> None:
             biggest = frames[-1]
             biggest.save(os.path.join(sprites, "tray", taskbar, f"{mood}.ico"), format="ICO",
                          sizes=[(n, n) for n in TRAY_SIZES], append_images=frames[:-1])
+    with open(os.path.join(sprites, "pack.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(PACK_MANIFEST, f, indent=2)
+        f.write("\n")
     contact_sheet().save(os.path.join(root, "contact-sheet.png"), optimize=False)
 
 
