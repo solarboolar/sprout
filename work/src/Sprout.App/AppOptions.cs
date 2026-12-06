@@ -10,9 +10,11 @@ namespace Sprout.App;
 /// Sprout.exe --simulate            fake sensors, moods picked from the tray menu
 /// Sprout.exe --simulate wilted     start in a mood: thriving wilted scorched drowsy rootbound
 /// Sprout.exe --simulate --stage bloom --open --keep-open
-/// Sprout.exe --snapshot folder     save pictures of the flyout and the confirm dialog, then exit
+/// Sprout.exe --snapshot folder     save pictures of the flyout, the confirm dialog and the report, then exit
+/// Sprout.exe --simulate --report   open the report (made-up week) as soon as there is a reading
 /// Sprout.exe --simulate wilted --act-on C:\path\test.exe
 ///                                  the culprit is that program, and its fixes really run on it
+///                                  (every other fix, such as emptying the bin, is still pretended)
 /// Sprout.exe --simulate wilted --fast-nudges
 ///                                  notifications after seconds instead of minutes
 /// Sprout.exe --simulate wilted --quiet
@@ -32,6 +34,7 @@ namespace Sprout.App;
 /// </param>
 /// <param name="FastNudges">Simulate mode only: notification waits are seconds instead of minutes.</param>
 /// <param name="Quiet">Simulate mode only: start as if an app were full screen.</param>
+/// <param name="OpenReport">Open the report as soon as there is something to show.</param>
 internal sealed record AppOptions(
     bool Simulate = false,
     Mood? Mood = null,
@@ -41,7 +44,8 @@ internal sealed record AppOptions(
     string? SnapshotFolder = null,
     string? ActOn = null,
     bool FastNudges = false,
-    bool Quiet = false)
+    bool Quiet = false,
+    bool OpenReport = false)
 {
     public static AppOptions Parse(IReadOnlyList<string> args)
     {
@@ -72,6 +76,10 @@ internal sealed record AppOptions(
 
                 case "--open":
                     options = options with { OpenFlyout = true };
+                    break;
+
+                case "--report":
+                    options = options with { OpenReport = true };
                     break;
 
                 case "--keep-open":

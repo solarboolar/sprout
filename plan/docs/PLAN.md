@@ -205,6 +205,38 @@ confirm flow, and nudges stay quiet during a full-screen video.
 **Done when:** after a day of running, the report shows a real timeline and
 per-app table, and the database stays small (< 20 MB).
 
+**As built** (defaults chosen to get it working; all easy to change):
+
+- The rules live in `Sprout.Core/Report` (timeline, trouble ranking, the weekly
+  digest, which leftovers count, which rows are protected) and are tested with
+  made-up history. The window is `Sprout.App/Report`.
+- One normal, resizable window that scrolls, opened from the tray menu or the
+  flyout's "Report". Today / 7 days is a switch at the top. It follows the
+  Windows light or dark theme.
+- **Every button asks first.** A button in the report only hands a fix to the
+  same confirm dialog the flyout uses; the report never runs anything itself.
+- The live table offers Quit only; Restart is offered for apps that keep growing.
+  Protected apps get no button, and protected ports are summed up in one line.
+- "Behind the trouble" names, for each problem minute, the app using the most
+  memory or the most processor. Minutes with no app behind them (a full drive)
+  are counted in a footnote.
+- Downloads, temporary files and project leftovers are **size plus "Open
+  folder" only**: Sprout never deletes a folder. The Recycle Bin and the known
+  caches offer a fix, and a cache's fix is the tool's own clean-up command.
+- Known caches: npm, pnpm, Yarn, NuGet, pip, Go build, Gradle, Docker's disk
+  image. One under 10 MB is not listed.
+- Project leftovers (`node_modules`, `.venv`/`venv`, `bin`/`obj` beside a .NET
+  project, `target` beside `Cargo.toml`) are searched only in folders the user
+  adds in the report (saved as `CleanupScanFolders`): 6 levels deep, 20 MB or
+  more, the 12 largest.
+- Measuring adds up file sizes and never opens a file. It runs on one
+  low-priority background thread, skips links and cloud placeholder files, and
+  is cached (Recycle Bin 1 minute, folders 10 minutes). "Refresh" measures again.
+- History is recorded in live mode only: one row a minute, written as the
+  monitor samples. In simulate mode the whole report is made up and says so,
+  and nothing on the PC is measured.
+- Times are shown in 24-hour form.
+
 ## Part 7: Character, growth and art (`Sprout.App` + `work/assets/`)
 
 **What it does:** makes it charming.

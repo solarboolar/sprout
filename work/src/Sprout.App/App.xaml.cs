@@ -11,6 +11,7 @@ using Sprout.App.Health;
 using Sprout.App.Interop;
 using Sprout.App.Nudges;
 using Sprout.App.Plant;
+using Sprout.App.Report;
 using Sprout.App.Settings;
 using Sprout.App.Sprites;
 using Sprout.App.Tray;
@@ -43,6 +44,8 @@ public partial class App : Application
     private GlobalHotkey? _hotkey;
     private FixFlow? _fixes;
     private NudgeService? _nudgeService;
+    private ReportController? _report;
+    private HistoryRecorder? _history;
     private ToastIdentity? _toastIdentity;
     private readonly Dictionary<(GrowthStage Stage, Mood Mood, int ArtVersion), string?> _toastPictures = [];
     private SimulatedSampler? _simulated;
@@ -51,6 +54,8 @@ public partial class App : Application
     private DispatcherTimer? _trimTimer;
     private long _artCheckedAt;
     private bool _openWhenReady;
+    private bool _openReportWhenReady;
+    private bool _flyoutOpen;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -78,6 +83,7 @@ public partial class App : Application
         {
             FlyoutSnapshots.Save(folder, settings.PlantName, options.Stage ?? GrowthStage.Sprout, _sprites);
             ConfirmSnapshots.Save(folder, settings.PlantName);
+            ReportSnapshots.Save(folder, settings.PlantName, options.Stage ?? GrowthStage.Sprout, _sprites);
             Shutdown();
             return;
         }
@@ -109,6 +115,14 @@ public partial class App : Application
 
         _monitor = CreateMonitor(options, settings, simulate);
         _monitor.Updated += update => Dispatcher.BeginInvoke(() => OnHealth(update));
+        if (!simulate)
+        {
+            // The report needs a week to look back on. Recorded on the sampling thread, from
+            // readings that are taken anyway. Simulate mode records nothing: made-up moods
+            // stay out of the real history.
+            _history = new HistoryRecorder();
+            _monitor.Updated += _history.Add;
+        }
 
         // Fix never acts from the flyout: it opens the confirm dialog, and only a yes there
         // reaches the actions (CLAUDE.md, hard rule 1).
@@ -120,22 +134,32 @@ public partial class App : Application
         _fixes.Closed += () => TrimMemorySoon(cancel: false);
         _viewModel.FixRequested += fix => _fixes.Request(fix, near: new WindowInteropHelper(_flyout).Handle);
 
+        // The report offers fixes too, and they go through that same dialog.
+        _report = CreateReport(settings, simulate);
+        _report.FixRequested += (fix, window) => _fixes.Request(fix, near: window);
+        _report.OpenChanged += open =>
+        {
+            UpdateAttention();
+            TrimMemorySoon(cancel: open);
+        };
+        _viewModel.ReportRequested += OpenReport;
+
         // Notifications offer the same fixes through the same door: "Fix it" on a nudge
         // opens the confirm dialog and nothing else.
         _nudgeService = CreateNudges(options, settings, simulate, nudges);
         _fixes.Closed += () => _nudgeService.Acknowledge();
         _viewModel.NotNowPressed += () => _nudgeService.Acknowledge();
         _flyout.Opening += OnFlyoutOpening;
-        _flyout.OpenChanged += open => _monitor.SetFlyoutOpen(open);
+        _flyout.OpenChanged += open =>
+        {
+            _flyoutOpen = open;
+            UpdateAttention();
+        };
         _flyout.OpenChanged += open => TrimMemorySoon(cancel: open);
 
         _tray.ToggleRequested += () => _flyout.Toggle();
         _tray.OpenRequested += OpenFlyout;
-        _tray.ReportRequested += () =>
-        {
-            OpenFlyout();
-            _viewModel.ReportCommand.Execute(null);
-        };
+        _tray.ReportRequested += OpenReport;
         _tray.SettingsRequested += () =>
         {
             OpenFlyout();
@@ -147,6 +171,7 @@ public partial class App : Application
         _instance.Listen(() => Dispatcher.BeginInvoke(OpenFlyout));
 
         _openWhenReady = options.OpenFlyout;
+        _openReportWhenReady = options.OpenReport;
         _monitor.Start();
         TrimMemorySoon(cancel: false);
     }
@@ -161,7 +186,9 @@ public partial class App : Application
         }
 
         _hotkey?.Dispose();
+        _report?.Close();
         _monitor?.Dispose(); // saves the plant
+        _history?.Dispose(); // after the monitor: writes the minute in progress
         _tray?.Dispose();
         _instance?.Dispose();
         base.OnExit(e);
@@ -283,9 +310,49 @@ public partial class App : Application
 
         // The real thing, with the user's never-quit list. Simulate mode keeps its trial
         // runs out of the real history, as it does with the plant.
-        return new WindowsAppActions(
+        var real = new WindowsAppActions(
             WindowsAppActions.CreatePolicy(settings),
             log: simulate ? null : new HistoryActionLog());
+
+        // Trying fixes on a test program: only fixes aimed at that program are real. The rest
+        // of a simulated screen (servers, the bin, caches) is made up and stays pretended.
+        return simulate && options.ActOn is { } target
+            ? new ActOnActions(new AppId(Path.GetFullPath(target)), real, new SimulatedAppActions())
+            : real;
+    }
+
+    /// <summary>The report: this PC's history and folders, or simulate mode's made-up week.</summary>
+    private ReportController CreateReport(SproutSettings settings, bool simulate)
+    {
+        IReportData data = _simulated is { } simulated
+            ? new SimulatedReportData(() => simulated.Now, () => simulated.Current)
+            : new LiveReportData(settings.CleanupScanFolders);
+
+        return new ReportController(
+            data,
+            settings.PlantName,
+            WindowsAppActions.CreatePolicy(settings),
+            () => WindowsTheme.WantsDark(settings.Appearance),
+            _sprites!.Sprite,
+            ReportIcon);
+    }
+
+    /// <summary>The report's title-bar and taskbar icon: the tray's healthy plant.</summary>
+    private ImageSource? ReportIcon()
+    {
+        try
+        {
+            return _sprites?.Library.TrayIconFile(Mood.Thriving, TaskbarTheme.Dark) is { } file
+                ? System.Windows.Media.Imaging.BitmapFrame.Create(
+                    new Uri(file),
+                    System.Windows.Media.Imaging.BitmapCreateOptions.None,
+                    System.Windows.Media.Imaging.BitmapCacheOption.OnLoad)
+                : null;
+        }
+        catch (Exception e) when (e is IOException or NotSupportedException or UriFormatException or ArgumentException)
+        {
+            return null;
+        }
     }
 
     private void OnFixCompleted(FixOffer fix, ActionResult result)
@@ -299,6 +366,8 @@ public partial class App : Application
         {
             _monitor?.SampleNow();
         }
+
+        _report?.AfterFix(fix); // a server gone, an emptier bin, a new line under "Fixes you ran"
     }
 
     private void RegisterHotkey(SproutSettings settings)
@@ -326,7 +395,7 @@ public partial class App : Application
         _trimTimer ??= new DispatcherTimer(TrimDelay, DispatcherPriority.Background, (_, _) =>
         {
             _trimTimer!.Stop();
-            if (_flyout?.IsVisible != true && _fixes?.IsOpen != true)
+            if (_flyout?.IsVisible != true && _fixes?.IsOpen != true && _report?.IsOpen != true)
             {
                 using var process = Process.GetCurrentProcess();
                 NativeMethods.SetProcessWorkingSetSize(process.Handle, -1, -1);
@@ -341,6 +410,17 @@ public partial class App : Application
     }
 
     private void OpenFlyout() => _flyout?.Open();
+
+    private void OpenReport()
+    {
+        // Whoever opens the report sees the problem there: no need to nudge about it as well.
+        _nudgeService?.Acknowledge();
+        _report?.Open(_latest);
+    }
+
+    /// <summary>While the flyout or the report is on screen the readings should feel live.</summary>
+    private void UpdateAttention() =>
+        _monitor?.SetFlyoutOpen(_flyoutOpen || _report?.IsOpen == true);
 
     /// <summary>Just before the flyout shows: bring it up to date.</summary>
     private void OnFlyoutOpening()
@@ -385,12 +465,21 @@ public partial class App : Application
         }
 
         _tray.Show(update.Result.Mood, FlyoutState.From(update, _plantName).Tooltip);
-        _nudgeService?.OnHealth(update, userIsLooking: _flyout.IsVisible || _fixes?.IsOpen == true);
+        _report?.OnHealth(update);
+        _nudgeService?.OnHealth(
+            update,
+            userIsLooking: _flyout.IsVisible || _fixes?.IsOpen == true || _report?.IsActive == true);
 
         if (_openWhenReady)
         {
             _openWhenReady = false;
             OpenFlyout();
+        }
+
+        if (_openReportWhenReady)
+        {
+            _openReportWhenReady = false;
+            OpenReport();
         }
     }
 }

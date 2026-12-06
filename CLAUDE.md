@@ -71,9 +71,10 @@ changing them; if a change is needed, keep it additive and call it out.
 | `Growth/` | `GrowthStage`, `PlantState`, `IGrowthTracker` |
 | `History/` | `MinuteSample`, `IMinuteAggregator`, `IHistoryStore`, `ILeakDetector` |
 | `Nudges/` | `NudgePlanner` (when a mood becomes a notification), `Nudge`, `NudgeText`, `DayTally`, `RecapPlanner` |
+| `Report/` | `MoodTimeline`, `TroubleRanking`, `HistoryDigest` (the week worked out once), `DevLeftoverRules`, `ReportProtection`, `ReportText` |
 | `Sharing/` | `StatusDocument`, `StatusJson` (status.json for AI agents) |
 | `Settings/` | `SproutSettings`, `SettingsJson` |
-| `Simulation/` | `FakeClock`, `FakeSensors`, `Scenarios` (one per mood) |
+| `Simulation/` | `FakeClock`, `FakeSensors`, `Scenarios` (one per mood), `SimulatedWeek` (a made-up week of history) |
 | `SproutPaths.cs` | data file locations |
 
 `tests/Sprout.Core.Tests/ContractTests.cs` pins the contract down.

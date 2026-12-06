@@ -56,6 +56,7 @@ internal static partial class NativeMethods
     internal const int GWL_EXSTYLE = -20;
     internal const nint WS_EX_TOOLWINDOW = 0x00000080;
 
+    internal const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
     internal const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     internal const int DWMWA_BORDER_COLOR = 34;
     internal const int DWMWCP_ROUND = 2;
@@ -140,4 +141,11 @@ internal static partial class NativeMethods
 
     [LibraryImport("dwmapi.dll")]
     internal static partial int DwmSetWindowAttribute(nint hWnd, int attribute, in int value, int size);
+
+    /// <summary>
+    /// Where a known folder (Downloads, say) really is: the user may have moved it. The path
+    /// comes back in memory the caller frees with Marshal.FreeCoTaskMem. Non-zero means failure.
+    /// </summary>
+    [LibraryImport("shell32.dll")]
+    internal static partial int SHGetKnownFolderPath(in Guid folderId, uint flags, nint token, out nint path);
 }
