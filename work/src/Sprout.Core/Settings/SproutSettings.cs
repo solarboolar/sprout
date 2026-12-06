@@ -23,6 +23,9 @@ public sealed record NudgeSettings
 
     /// <summary>Nightly one-line recap time, or null for off.</summary>
     public TimeOnly? NightlyRecapAt { get; init; }
+
+    /// <summary>How reminders about a problem that stays are paced.</summary>
+    public ReminderPace Reminders { get; init; } = ReminderPace.LessOften;
 }
 
 /// <summary>Everything the user can change. Stored as JSON in <see cref="SproutPaths.SettingsFile"/>.</summary>
@@ -55,6 +58,9 @@ public sealed record SproutSettings
 
     /// <summary>Dev builds only: force moods without stressing the PC.</summary>
     public bool SimulateMode { get; init; }
+
+    /// <summary>The first-run welcome has been shown (finished or closed). False on a fresh install.</summary>
+    public bool OnboardingDone { get; init; }
 }
 
 public static class SettingsJson
