@@ -220,7 +220,7 @@
                             <Button Content="Open folder" Style="{StaticResource RowLink}"
                                     Command="{Binding DataContext.OpenFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                     CommandParameter="{Binding Folder}"
-                                    AutomationProperties.Name="{Binding Name, StringFormat='Open the folder of {0}'}"
+                                    AutomationProperties.Name="{Binding OpenFolderName}"
                                     Visibility="{Binding HasFolder, Converter={StaticResource BoolToVisibility}}" />
                             <Button Margin="4,0,0,0" Content="{Binding FixLabel}" Style="{StaticResource RowButton}"
                                     Command="{Binding DataContext.FixCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"

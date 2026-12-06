@@ -45,7 +45,7 @@ internal sealed class AppRow(AppId app) : ObservableObject
 
     public bool IsLeftAlone => LeftAlone is not null;
 
-    public string? FixName => Fix?.Title;
+    public string? FixName => ReportStates.SpokenName(Fix?.Title);
 
     public string AccessibleName => $"{Name}: {Memory} of memory, {Processor} of the processor";
 
@@ -312,8 +312,8 @@ internal sealed class ReportViewModel : ObservableObject
     public void ShowHistory(HistoryDigest digest)
     {
         _digest = digest;
-        Leaks = ReportStates.Leaks(digest, _policy);
-        Actions = ReportStates.Actions(digest);
+        Leaks = Unchanged(Leaks, ReportStates.Leaks(digest, _policy));
+        Actions = Unchanged(Actions, ReportStates.Actions(digest));
         UpdatedLine = "Updated " + ReportStates.Clock(digest.Now);
         BuildPeriod();
         Refresh();
@@ -321,19 +321,32 @@ internal sealed class ReportViewModel : ObservableObject
 
     public void ShowPorts(IReadOnlyList<ListeningPort> listeners)
     {
-        Ports = ReportStates.Ports(listeners, _policy);
+        var ports = ReportStates.Ports(listeners, _policy);
+        if (Ports is null || Ports.ProtectedNote != ports.ProtectedNote || !Ports.Rows.SequenceEqual(ports.Rows))
+        {
+            Ports = ports;
+        }
+
         Refresh();
     }
 
     public void ShowSpace(SpaceReport space)
     {
-        Space = ReportStates.Space(space);
+        Space = Unchanged(Space, ReportStates.Space(space));
         Refresh();
     }
 
     public void ShowLeftovers(LeftoverReport leftovers)
     {
-        Leftovers = ReportStates.Leftovers(leftovers);
+        var state = ReportStates.Leftovers(leftovers);
+        Leftovers = Leftovers is { } shown
+            ? state with
+            {
+                Caches = Unchanged(shown.Caches, state.Caches),
+                Projects = Unchanged(shown.Projects, state.Projects),
+                ScanFolders = Unchanged(shown.ScanFolders, state.ScanFolders),
+            }
+            : state;
         Refresh();
     }
 
@@ -348,6 +361,14 @@ internal sealed class ReportViewModel : ObservableObject
         Notice = text;
         Refresh();
     }
+
+    /// <summary>
+    /// The report is read again every minute, and mostly nothing has changed. Handing the
+    /// window the list it already has keeps its rows as they are, so a button that has the
+    /// keyboard keeps it and a screen reader isn't told the list is new.
+    /// </summary>
+    private static IReadOnlyList<T> Unchanged<T>(IReadOnlyList<T> shown, IReadOnlyList<T> read) =>
+        shown.SequenceEqual(read) ? shown : read;
 
     private void Fix(FixOffer? fix)
     {

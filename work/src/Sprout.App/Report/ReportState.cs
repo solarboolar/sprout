@@ -65,7 +65,10 @@ internal sealed record ReportRowState(
     public bool HasValue => Value.Length > 0;
 
     /// <summary>The fix's full name for a screen reader, e.g. "Restart ChatApp".</summary>
-    public string? FixName => Fix?.Title;
+    public string? FixName => ReportStates.SpokenName(Fix?.Title);
+
+    /// <summary>What "Open folder" is called for a screen reader: which folder.</summary>
+    public string OpenFolderName => ReportStates.SpokenName("Open the folder of " + Name)!;
 }
 
 internal sealed record PortsState(IReadOnlyList<ReportRowState> Rows, string? ProtectedNote);
@@ -334,6 +337,13 @@ internal static class ReportStates
 
     /// <summary>"16:20": the 24-hour clock reads the same everywhere.</summary>
     public static string Clock(DateTimeOffset at) => at.ToString("HH:mm", Invariant);
+
+    /// <summary>
+    /// A button's name for a screen reader. Windows reads a single underscore in a button's
+    /// name as "the next letter is a shortcut" and drops it, so "node_modules" would be read
+    /// as "nodemodules"; doubling it keeps the name whole.
+    /// </summary>
+    public static string? SpokenName(string? name) => name?.Replace("_", "__", StringComparison.Ordinal);
 
     public static string Processes(int count) => count == 1 ? "1 process" : count.ToString(Invariant) + " processes";
 
