@@ -70,6 +70,8 @@ environment's allowed hosts: `dot.net`, `dotnet.microsoft.com`,
   run it and report what you saw.
 - If `dotnet` is missing in the cloud, the environment's setup script didn't run:
   say so instead of working around it.
+- Every PR runs CI on GitHub (Windows: build + all tests; Linux: build + Core
+  tests). A PR is only ready when both CI jobs are green.
 ```
 
 ### First message to the coordinator
@@ -82,8 +84,8 @@ cloud. Threads 5 and 6 (Windows sensors, Windows actions) must run locally on
 my Windows PC in the folder D:\Projects\Sprout with Worktree on, because they
 need Windows to test. When a PR comes back, check it against that thread's
 "Owns" and "Done when", and send it back if it edits files it doesn't own or
-breaks `dotnet test work/tests/Sprout.Core.Tests`. Merge threads 1, 3 and 4
-when they pass. Thread 2: show me the sprites before merging. Threads 5 and 6:
+its CI (Windows and Linux jobs) isn't green. Merge threads 1, 3 and 4 when
+they pass. Thread 2: show me the sprites before merging. Threads 5 and 6:
 show me what they tested on Windows and wait for my OK before merging. Tell me
 when Phase 2 is done.
 ```

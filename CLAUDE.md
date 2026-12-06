@@ -120,6 +120,10 @@ testing actions there, use safe test targets, never the user's real apps or file
   For UI work, also run the app and check it.
 - Don't edit `work/Directory.Build.props`, `work/global.json` or `work/Sprout.slnx`
   in parallel threads; the foundation owns them.
+- **CI** (`.github/workflows/ci.yml`) runs on every push and PR: a Windows job
+  builds everything and runs *all* tests (including `Sprout.Windows.Tests`), and a
+  Linux job mirrors cloud threads. A PR isn't done until both are green. Cloud
+  threads: the Windows job is how your Windows tests get run.
 - Small commits, one feature at a time, with clear messages.
 
 ## Using REA
