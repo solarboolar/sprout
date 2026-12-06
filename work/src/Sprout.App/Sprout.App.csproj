@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- WPF tray app: tray icon, flyout, report, settings, toasts. Windows-only. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>$(SproutWindowsTfm)</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>Sprout.App</RootNamespace>
+    <AssemblyName>Sprout</AssemblyName>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Sprout.Core\Sprout.Core.csproj" />
+    <ProjectReference Include="..\Sprout.Windows\Sprout.Windows.csproj" />
+    <ProjectReference Include="..\Sprout.Storage\Sprout.Storage.csproj" />
+  </ItemGroup>
+</Project>

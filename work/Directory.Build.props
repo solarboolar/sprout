@@ -1,0 +1,21 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <!-- Lets Linux/macOS machines (cloud threads) build the Windows-only projects.
+         They still can't run them: Windows behaviour is verified locally. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Company>Sprout</Company>
+    <Product>Sprout</Product>
+  </PropertyGroup>
+
+  <!-- Windows-only projects share one target framework. -->
+  <PropertyGroup>
+    <SproutWindowsTfm>net10.0-windows10.0.19041.0</SproutWindowsTfm>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Sprout.Core'">
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

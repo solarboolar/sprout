@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Sprout.App/Sprout.App.csproj" />
+    <Project Path="src/Sprout.Core/Sprout.Core.csproj" />
+    <Project Path="src/Sprout.Mcp/Sprout.Mcp.csproj" />
+    <Project Path="src/Sprout.Probe/Sprout.Probe.csproj" />
+    <Project Path="src/Sprout.Storage/Sprout.Storage.csproj" />
+    <Project Path="src/Sprout.Windows/Sprout.Windows.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Sprout.Core.Tests/Sprout.Core.Tests.csproj" />
+    <Project Path="tests/Sprout.Windows.Tests/Sprout.Windows.Tests.csproj" />
+  </Folder>
+</Solution>

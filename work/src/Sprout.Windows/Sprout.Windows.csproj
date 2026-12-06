@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Real Windows sensors (Sensors/) and actions (Actions/). Windows-only. -->
+  <PropertyGroup>
+    <TargetFramework>$(SproutWindowsTfm)</TargetFramework>
+    <RootNamespace>Sprout.Windows</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Sprout.Core\Sprout.Core.csproj" />
+  </ItemGroup>
+</Project>
