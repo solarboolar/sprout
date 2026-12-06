@@ -5,6 +5,9 @@
     <RootNamespace>Sprout.Storage</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Sprout.Core\Sprout.Core.csproj" />
   </ItemGroup>
 </Project>

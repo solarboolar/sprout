@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Sprout.Core\Sprout.Core.csproj" />
+    <ProjectReference Include="..\..\src\Sprout.Mcp\Sprout.Mcp.csproj" />
     <ProjectReference Include="..\..\src\Sprout.Storage\Sprout.Storage.csproj" />
   </ItemGroup>
 
