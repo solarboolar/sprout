@@ -1,0 +1,17 @@
+{
+  "formatVersion": 1,
+  "name": "Sprout (built-in)",
+  "author": "Sprout",
+  "description": "The original potted-plant art. Copy this folder to start a pack of your own.",
+  "spriteSize": 32,
+  "sprite": "{stage}/{mood}.png",
+  "tray": "tray/{taskbar}/{mood}-{size}.png",
+  "trayIcon": "tray/{taskbar}/{mood}.ico",
+  "traySizes": [
+    16,
+    20,
+    24,
+    32
+  ],
+  "cosmetic": "cosmetics/{unlock}.png"
+}
