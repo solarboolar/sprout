@@ -26,6 +26,10 @@ namespace Sprout.App;
 ///                                  read and save the settings in that file instead of the real
 ///                                  settings.json, so trying things out changes nothing of yours
 /// </code>
+/// One option is for the installer, not for development:
+/// <code>
+/// Sprout.exe --quit                close the Sprout that is running, wait until it has gone, exit
+/// </code>
 /// </summary>
 /// <param name="Simulate">Use fake sensors instead of this PC's.</param>
 /// <param name="Mood">The simulated mood to start in.</param>
@@ -44,6 +48,7 @@ namespace Sprout.App;
 /// <param name="OpenSettings">Open the settings window at start.</param>
 /// <param name="Welcome">Show the first-run welcome at start, whether or not it was shown before.</param>
 /// <param name="SettingsFile">Simulate mode only: the settings file to use instead of the real one.</param>
+/// <param name="Quit">Start nothing: ask the running Sprout to quit. The installer does this before it updates or removes Sprout.</param>
 internal sealed record AppOptions(
     bool Simulate = false,
     Mood? Mood = null,
@@ -57,7 +62,8 @@ internal sealed record AppOptions(
     bool OpenReport = false,
     bool OpenSettings = false,
     bool Welcome = false,
-    string? SettingsFile = null)
+    string? SettingsFile = null,
+    bool Quit = false)
 {
     public static AppOptions Parse(IReadOnlyList<string> args)
     {
@@ -139,6 +145,10 @@ internal sealed record AppOptions(
                         i++;
                     }
 
+                    break;
+
+                case "--quit":
+                    options = options with { Quit = true };
                     break;
 
                 // Anything else is ignored: a tray app has nowhere useful to complain at startup.

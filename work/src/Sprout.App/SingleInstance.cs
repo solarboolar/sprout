@@ -8,14 +8,23 @@ namespace Sprout.App;
 /// </summary>
 internal sealed class SingleInstance : IDisposable
 {
+    /// <summary>The scope of the real Sprout.</summary>
+    public const string LiveScope = "Live";
+
+    /// <summary>The scope of simulate mode, which may run beside the real one.</summary>
+    public const string SimulateScope = "Simulate";
+
     private readonly Mutex _mutex;
     private readonly EventWaitHandle _openRequested;
+    private readonly EventWaitHandle _quitRequested;
     private RegisteredWaitHandle? _wait;
+    private RegisteredWaitHandle? _quitWait;
 
-    private SingleInstance(Mutex mutex, EventWaitHandle openRequested)
+    private SingleInstance(Mutex mutex, EventWaitHandle openRequested, EventWaitHandle quitRequested)
     {
         _mutex = mutex;
         _openRequested = openRequested;
+        _quitRequested = quitRequested;
     }
 
     /// <summary>
@@ -43,7 +52,8 @@ internal sealed class SingleInstance : IDisposable
         }
 
         var openRequested = new EventWaitHandle(false, EventResetMode.AutoReset, EventName(scope));
-        return new SingleInstance(mutex, openRequested);
+        var quitRequested = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEventName(scope));
+        return new SingleInstance(mutex, openRequested, quitRequested);
     }
 
     /// <summary>Asks the Sprout that is already running to open its flyout.</summary>
@@ -62,18 +72,71 @@ internal sealed class SingleInstance : IDisposable
         }
     }
 
-    /// <summary>Calls <paramref name="onOpenRequested"/> (on a thread-pool thread) for each second launch.</summary>
-    public void Listen(Action onOpenRequested)
+    /// <summary>
+    /// Asks the Sprout running in this scope to quit, and waits until it has let go. True when
+    /// none is running any more (or none was); false when it was still there after
+    /// <paramref name="timeout"/>.
+    /// </summary>
+    public static bool RequestQuit(string scope, TimeSpan timeout)
+    {
+        if (!Mutex.TryOpenExisting(MutexName(scope), out var mutex))
+        {
+            return true; // nothing is running
+        }
+
+        using (mutex)
+        {
+            if (EventWaitHandle.TryOpenExisting(QuitEventName(scope), out var quitRequested))
+            {
+                using (quitRequested)
+                {
+                    quitRequested.Set();
+                }
+            }
+
+            // The running Sprout releases the mutex as the last thing it does. A Sprout that
+            // can't hear the request keeps holding it, and the wait says so.
+            try
+            {
+                if (!mutex.WaitOne(timeout))
+                {
+                    return false;
+                }
+            }
+            catch (AbandonedMutexException)
+            {
+                // It ended without cleaning up. Gone all the same, and the mutex is ours.
+            }
+
+            mutex.ReleaseMutex();
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Calls <paramref name="onOpenRequested"/> for each second launch, and
+    /// <paramref name="onQuitRequested"/> when another Sprout.exe asks this one to quit
+    /// (both on a thread-pool thread).
+    /// </summary>
+    public void Listen(Action onOpenRequested, Action? onQuitRequested = null)
     {
         _wait?.Unregister(null);
         _wait = ThreadPool.RegisterWaitForSingleObject(
             _openRequested, (_, _) => onOpenRequested(), null, Timeout.Infinite, executeOnlyOnce: false);
+
+        _quitWait?.Unregister(null);
+        _quitWait = onQuitRequested is null
+            ? null
+            : ThreadPool.RegisterWaitForSingleObject(
+                _quitRequested, (_, _) => onQuitRequested(), null, Timeout.Infinite, executeOnlyOnce: false);
     }
 
     public void Dispose()
     {
         _wait?.Unregister(null);
+        _quitWait?.Unregister(null);
         _openRequested.Dispose();
+        _quitRequested.Dispose();
         try
         {
             _mutex.ReleaseMutex();
@@ -89,4 +152,6 @@ internal sealed class SingleInstance : IDisposable
     private static string MutexName(string scope) => $@"Local\Sprout.{scope}.Instance";
 
     private static string EventName(string scope) => $@"Local\Sprout.{scope}.OpenFlyout";
+
+    private static string QuitEventName(string scope) => $@"Local\Sprout.{scope}.Quit";
 }

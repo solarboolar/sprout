@@ -92,6 +92,14 @@ public partial class App : Application
         };
 
         var options = _options = AppOptions.Parse(e.Args);
+        if (options.Quit)
+        {
+            // The installer, about to update or remove Sprout: close the one that is running
+            // and start nothing.
+            Shutdown(QuitRequest.Run() ? 0 : 1);
+            return;
+        }
+
         _settingsPath = options.SettingsFile is { } file ? Path.GetFullPath(file) : null;
         var settings = _settings = SettingsStore.Load(_settingsPath);
         var simulate = _simulate = options.Simulate || settings.SimulateMode;
@@ -108,7 +116,7 @@ public partial class App : Application
             return;
         }
 
-        var scope = simulate ? "Simulate" : "Live";
+        var scope = simulate ? SingleInstance.SimulateScope : SingleInstance.LiveScope;
         _instance = SingleInstance.TryAcquire(scope);
         if (_instance is null)
         {
@@ -196,7 +204,9 @@ public partial class App : Application
         _viewModel.SettingsRequested += OpenSettings;
 
         RegisterHotkey(settings);
-        _instance.Listen(() => Dispatcher.BeginInvoke(OpenFlyout));
+        _instance.Listen(
+            () => Dispatcher.BeginInvoke(OpenFlyout),
+            () => Dispatcher.BeginInvoke(() => Shutdown())); // the same as Quit in the tray menu
 
         if (_startup is WindowsStartupRegistration registration && !BuildInfo.IsDevBuild)
         {
