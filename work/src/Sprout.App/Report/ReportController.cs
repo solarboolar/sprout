@@ -29,7 +29,7 @@ internal sealed class ReportController
     private const int HistoryEveryRefreshes = 5;
 
     private readonly IReportData _data;
-    private readonly string _plantName;
+    private string _plantName;
     private readonly IProtectedProcessPolicy _policy;
     private readonly Func<GrowthStage, Mood, ImageSource?>? _spriteFor;
     private readonly Func<bool> _wantsDark;
@@ -113,6 +113,32 @@ internal sealed class ReportController
     }
 
     public void Close() => _window?.Close();
+
+    /// <summary>The plant got a new name in Settings.</summary>
+    public void Rename(string plantName)
+    {
+        _plantName = plantName;
+        if (_viewModel is { } viewModel)
+        {
+            viewModel.Rename(plantName);
+            _window?.ShowTitle(viewModel.Title);
+        }
+    }
+
+    /// <summary>The appearance setting changed: an open report follows at once.</summary>
+    public void FollowTheme() => _window?.FollowTheme();
+
+    /// <summary>
+    /// Something the report shows was changed in Settings (the folders to search, or the
+    /// never-quit list): an open report reads it again.
+    /// </summary>
+    public void Reload()
+    {
+        if (_viewModel is not null)
+        {
+            Load(fresh: false);
+        }
+    }
 
     /// <summary>A new reading: the header and the "right now" table follow it while the report is open.</summary>
     public void OnHealth(HealthUpdate update) => _viewModel?.ApplyLive(update);

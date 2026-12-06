@@ -21,7 +21,7 @@ internal sealed class HealthMonitor : IDisposable
 
     private readonly Func<IHealthSampler> _createSampler;
     private readonly IPlantStore _plants;
-    private readonly string _plantName;
+    private volatile string _plantName;
     private readonly GrowthTracker _tracker = new();
     private readonly CancellationTokenSource _stop = new();
     private readonly SemaphoreSlim _wake = new(0, 1);
@@ -67,6 +67,18 @@ internal sealed class HealthMonitor : IDisposable
         ArgumentNullException.ThrowIfNull(fix);
         _fixes.Enqueue(fix);
         SampleNow();
+    }
+
+    /// <summary>
+    /// The plant got a new name in Settings. Its saved state takes the name at the next
+    /// reading; nothing else about the plant changes. Safe to call from any thread.
+    /// </summary>
+    public void Rename(string plantName)
+    {
+        if (!string.IsNullOrWhiteSpace(plantName))
+        {
+            _plantName = plantName;
+        }
     }
 
     /// <summary>Takes the next reading right away instead of waiting for the timer.</summary>
@@ -127,6 +139,11 @@ internal sealed class HealthMonitor : IDisposable
                     while (_fixes.TryDequeue(out var fix))
                     {
                         plant = _tracker.RecordFix(plant, fix, sampler.Now);
+                    }
+
+                    if (_plantName is { } name && plant.Name != name)
+                    {
+                        plant = plant with { Name = name };
                     }
 
                     plant = _tracker.Advance(plant, result, elapsed);

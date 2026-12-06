@@ -10,7 +10,8 @@ namespace Sprout.App;
 /// Sprout.exe --simulate            fake sensors, moods picked from the tray menu
 /// Sprout.exe --simulate wilted     start in a mood: thriving wilted scorched drowsy rootbound
 /// Sprout.exe --simulate --stage bloom --open --keep-open
-/// Sprout.exe --snapshot folder     save pictures of the flyout, the confirm dialog and the report, then exit
+/// Sprout.exe --snapshot folder     save pictures of the flyout, the confirm dialog, the report,
+///                                  the settings and the welcome, then exit
 /// Sprout.exe --simulate --report   open the report (made-up week) as soon as there is a reading
 /// Sprout.exe --simulate wilted --act-on C:\path\test.exe
 ///                                  the culprit is that program, and its fixes really run on it
@@ -19,6 +20,11 @@ namespace Sprout.App;
 ///                                  notifications after seconds instead of minutes
 /// Sprout.exe --simulate wilted --quiet
 ///                                  start as if an app were full screen (nudges are held)
+/// Sprout.exe --simulate --settings open the settings window at once
+/// Sprout.exe --simulate --welcome  show the first-run welcome, even when it was shown before
+/// Sprout.exe --simulate --settings-file C:\path\test.json
+///                                  read and save the settings in that file instead of the real
+///                                  settings.json, so trying things out changes nothing of yours
 /// </code>
 /// </summary>
 /// <param name="Simulate">Use fake sensors instead of this PC's.</param>
@@ -35,6 +41,9 @@ namespace Sprout.App;
 /// <param name="FastNudges">Simulate mode only: notification waits are seconds instead of minutes.</param>
 /// <param name="Quiet">Simulate mode only: start as if an app were full screen.</param>
 /// <param name="OpenReport">Open the report as soon as there is something to show.</param>
+/// <param name="OpenSettings">Open the settings window at start.</param>
+/// <param name="Welcome">Show the first-run welcome at start, whether or not it was shown before.</param>
+/// <param name="SettingsFile">Simulate mode only: the settings file to use instead of the real one.</param>
 internal sealed record AppOptions(
     bool Simulate = false,
     Mood? Mood = null,
@@ -45,7 +54,10 @@ internal sealed record AppOptions(
     string? ActOn = null,
     bool FastNudges = false,
     bool Quiet = false,
-    bool OpenReport = false)
+    bool OpenReport = false,
+    bool OpenSettings = false,
+    bool Welcome = false,
+    string? SettingsFile = null)
 {
     public static AppOptions Parse(IReadOnlyList<string> args)
     {
@@ -112,15 +124,32 @@ internal sealed record AppOptions(
                     options = options with { Quiet = true };
                     break;
 
+                case "--settings":
+                    options = options with { OpenSettings = true };
+                    break;
+
+                case "--welcome":
+                    options = options with { Welcome = true };
+                    break;
+
+                case "--settings-file":
+                    if (!string.IsNullOrWhiteSpace(next) && !next.StartsWith("--", StringComparison.Ordinal))
+                    {
+                        options = options with { SettingsFile = next };
+                        i++;
+                    }
+
+                    break;
+
                 // Anything else is ignored: a tray app has nowhere useful to complain at startup.
             }
         }
 
-        // Keeping the flyout open, naming a program to act on and the notification aids are
-        // only for simulate mode.
+        // Keeping the flyout open, naming a program to act on, the notification aids and a
+        // settings file of one's own are only for simulate mode.
         return options.Simulate
             ? options
-            : options with { KeepOpen = false, ActOn = null, FastNudges = false, Quiet = false };
+            : options with { KeepOpen = false, ActOn = null, FastNudges = false, Quiet = false, SettingsFile = null };
     }
 
     public static bool TryParseMood(string? text, out Mood mood)

@@ -1,0 +1,404 @@
+<UserControl x:Class="Sprout.App.Settings.SettingsView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Sprout.App.Settings"
+             FontFamily="Segoe UI" FontSize="13"
+             Foreground="{DynamicResource TextBrush}"
+             UseLayoutRounding="True" SnapsToDevicePixels="True"
+             TextOptions.TextFormattingMode="Display">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- First: the palette. SettingsView.ApplyTheme swaps this one for Dark.xaml. -->
+                <ResourceDictionary Source="/Sprout;component/Themes/Light.xaml" />
+                <ResourceDictionary Source="/Sprout;component/Themes/Controls.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+            <local:HiddenWhenEmptyConverter x:Key="HiddenWhenEmpty" />
+
+            <Style TargetType="ScrollBar" BasedOn="{StaticResource ThinScrollBar}" />
+
+            <Style x:Key="Muted" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <Style x:Key="Small" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                <Setter Property="FontSize" Value="12" />
+            </Style>
+            <Style x:Key="Heading" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="15" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
+            </Style>
+            <Style x:Key="SubHeading" TargetType="TextBlock">
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Margin" Value="0,14,0,0" />
+                <Setter Property="AutomationProperties.HeadingLevel" Value="Level3" />
+            </Style>
+            <!-- Why something didn't go as typed. Words first; the colour is a second cue. -->
+            <Style x:Key="Note" TargetType="TextBlock" BasedOn="{StaticResource Small}">
+                <Setter Property="Foreground" Value="{DynamicResource WatchBrush}" />
+                <Setter Property="Margin" Value="0,6,0,0" />
+            </Style>
+            <Style x:Key="Card" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource OutlineBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Padding" Value="16,14,16,16" />
+                <Setter Property="Margin" Value="0,12,0,0" />
+            </Style>
+            <Style x:Key="Row" TargetType="Border">
+                <Setter Property="BorderBrush" Value="{DynamicResource OutlineBrush}" />
+                <Setter Property="BorderThickness" Value="0,0,0,1" />
+                <Setter Property="Padding" Value="0,6,0,6" />
+            </Style>
+            <Style x:Key="RowButton" TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                <Setter Property="Padding" Value="10,3" />
+                <Setter Property="MinHeight" Value="26" />
+                <Setter Property="MinWidth" Value="72" />
+            </Style>
+            <Style x:Key="RowLink" TargetType="Button" BasedOn="{StaticResource LinkButton}">
+                <Setter Property="Padding" Value="8,3" />
+                <Setter Property="MinHeight" Value="26" />
+            </Style>
+            <!-- A short box for one number, in the middle of a sentence. -->
+            <Style x:Key="NumberField" TargetType="TextBox" BasedOn="{StaticResource Field}">
+                <Setter Property="Width" Value="52" />
+                <Setter Property="MinHeight" Value="26" />
+                <Setter Property="Padding" Value="5,2" />
+                <Setter Property="Margin" Value="6,2,6,2" />
+                <Setter Property="TextAlignment" Value="Right" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="Words" TargetType="TextBlock">
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+
+            <!-- One line of an editable list: what it is, and a way to take it out again. -->
+            <DataTemplate x:Key="ListRow">
+                <Border Style="{StaticResource Row}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Small}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                       Visibility="{Binding Detail, Converter={StaticResource HiddenWhenEmpty}}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="Remove" Style="{StaticResource RowButton}" VerticalAlignment="Center"
+                                Command="{Binding RemoveCommand}" AutomationProperties.Name="{Binding RemoveName}" />
+                    </Grid>
+                </Border>
+            </DataTemplate>
+
+            <!-- A few choices side by side. -->
+            <DataTemplate x:Key="Choice">
+                <RadioButton Style="{StaticResource ChoiceRadio}" Content="{Binding Label}" GroupName="{Binding Group}"
+                             IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+            </DataTemplate>
+            <ItemsPanelTemplate x:Key="Wrapping">
+                <WrapPanel />
+            </ItemsPanelTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Border x:Name="Root" Background="{DynamicResource WindowBrush}">
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel MaxWidth="640" Margin="24,20,24,24">
+
+                <TextBlock Text="Settings" FontSize="20" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Margin="0,2,0,0" Style="{StaticResource Muted}" Text="Changes are saved as you make them." />
+
+                <Border Margin="0,10,0,0" Padding="10,6" CornerRadius="6" Background="{DynamicResource WatchTintBrush}"
+                        Visibility="{Binding IsSimulated, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="{Binding SimulatedNote}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource WatchBrush}" FontWeight="SemiBold" />
+                </Border>
+                <Border Margin="0,10,0,0" Padding="10,6" CornerRadius="6" Background="{DynamicResource BadTintBrush}"
+                        Visibility="{Binding HasNotice, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock x:Name="NoticeText" Text="{Binding Notice}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BadBrush}" FontWeight="SemiBold"
+                               AutomationProperties.LiveSetting="Assertive" />
+                </Border>
+
+                <!-- Your plant -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Your plant" Style="{StaticResource Heading}" />
+                        <TextBlock x:Name="NameLabel" Margin="0,10,0,4" Text="Name" />
+                        <TextBox Style="{StaticResource Field}" Width="240" HorizontalAlignment="Left" MaxLength="60"
+                                 Text="{Binding PlantName, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" KeyDown="OnFieldKeyDown"
+                                 AutomationProperties.LabeledBy="{Binding ElementName=NameLabel}" />
+                        <TextBlock Style="{StaticResource Small}" Margin="0,6,0,0"
+                                   Text="Shown in the flyout, on the tray icon and in nudges." />
+                        <TextBlock Style="{StaticResource Note}" Text="{Binding NameNote}"
+                                   Visibility="{Binding NameNote, Converter={StaticResource HiddenWhenEmpty}}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Starting up and the shortcut -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Starting and opening" Style="{StaticResource Heading}" />
+                        <CheckBox Style="{StaticResource Tick}" Margin="0,12,0,0" IsChecked="{Binding StartWithWindows, Mode=TwoWay}"
+                                  Content="Start Sprout when I sign in to Windows" />
+                        <TextBlock Style="{StaticResource Small}" Margin="28,4,0,0"
+                                   Text="Adds one entry to your own startup list. It needs no administrator rights, and unticking this takes it out again." />
+                        <StackPanel Margin="28,0,0,0" Visibility="{Binding StartupNote, Converter={StaticResource HiddenWhenEmpty}}">
+                            <TextBlock Style="{StaticResource Note}" Text="{Binding StartupNote}" />
+                            <Button Style="{StaticResource RowButton}" HorizontalAlignment="Left" Margin="0,6,0,0" Content="Open Startup apps"
+                                    Command="{Binding StartupAppsCommand}"
+                                    Visibility="{Binding CanOpenStartupApps, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+
+                        <TextBlock x:Name="HotkeyLabel" Margin="0,16,0,4" Text="Shortcut that opens Sprout from anywhere" />
+                        <WrapPanel>
+                            <Button x:Name="HotkeyButton" Style="{StaticResource QuietButton}" MinWidth="170" Margin="0,0,8,0"
+                                    Content="{Binding HotkeyText}" Command="{Binding ChangeHotkeyCommand}"
+                                    PreviewKeyDown="OnHotkeyKeyDown" LostKeyboardFocus="OnHotkeyLostFocus"
+                                    AutomationProperties.LabeledBy="{Binding ElementName=HotkeyLabel}"
+                                    AutomationProperties.HelpText="{Binding HotkeyHelp}" />
+                            <Button Style="{StaticResource RowLink}" Content="Remove the shortcut" Command="{Binding ClearHotkeyCommand}"
+                                    VerticalAlignment="Center"
+                                    Visibility="{Binding HasHotkey, Converter={StaticResource BoolToVisibility}}" />
+                        </WrapPanel>
+                        <TextBlock Style="{StaticResource Note}" Text="{Binding HotkeyNote}"
+                                   Visibility="{Binding HotkeyNote, Converter={StaticResource HiddenWhenEmpty}}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Appearance -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Appearance" Style="{StaticResource Heading}" />
+                        <ItemsControl Margin="0,10,0,-6" ItemsSource="{Binding AppearanceOptions}" ItemTemplate="{StaticResource Choice}"
+                                      ItemsPanel="{StaticResource Wrapping}" IsTabStop="False" AutomationProperties.Name="Appearance" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Nudges -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Nudges" Style="{StaticResource Heading}" />
+                        <CheckBox Style="{StaticResource Tick}" Margin="0,12,0,0" IsChecked="{Binding NudgesEnabled, Mode=TwoWay}"
+                                  Content="Tell me when something has been wrong for a while" />
+                        <TextBlock Style="{StaticResource Small}" Margin="28,4,0,0"
+                                   Text="A nudge only offers. Fix it always asks you first." />
+
+                        <StackPanel Margin="28,0,0,0" IsEnabled="{Binding NudgesEnabled}">
+                            <CheckBox Style="{StaticResource Tick}" Margin="0,12,0,0" IsChecked="{Binding QuietHold, Mode=TwoWay}">
+                                <TextBlock TextWrapping="Wrap" Text="Hold nudges during calls, full-screen apps, presentations and Do Not Disturb" />
+                            </CheckBox>
+
+                            <TextBlock Margin="0,14,0,6" Text="At most one nudge about the same problem every" />
+                            <ItemsControl Margin="0,0,0,-6" ItemsSource="{Binding GapOptions}" ItemTemplate="{StaticResource Choice}"
+                                          ItemsPanel="{StaticResource Wrapping}" IsTabStop="False" AutomationProperties.Name="Shortest time between nudges about the same problem" />
+
+                            <TextBlock Margin="0,14,0,6" Text="If the problem stays, remind me" />
+                            <ItemsControl Margin="0,0,0,-6" ItemsSource="{Binding ReminderOptions}" ItemTemplate="{StaticResource Choice}"
+                                          ItemsPanel="{StaticResource Wrapping}" IsTabStop="False" AutomationProperties.Name="Reminders about a problem that stays" />
+                            <TextBlock Style="{StaticResource Small}" Margin="0,6,0,0" Text="{Binding ReminderDetail}" />
+                        </StackPanel>
+
+                        <Border Margin="0,14,0,0" BorderBrush="{DynamicResource OutlineBrush}" BorderThickness="0,1,0,0" />
+                        <WrapPanel Margin="0,12,0,0">
+                            <CheckBox Style="{StaticResource Tick}" VerticalAlignment="Center" IsChecked="{Binding RecapEnabled, Mode=TwoWay}"
+                                      Content="Send one line about the day, every day at" />
+                            <TextBox Style="{StaticResource NumberField}" Width="64" TextAlignment="Center" Margin="8,0,0,0"
+                                     IsEnabled="{Binding RecapEnabled}"
+                                     Text="{Binding RecapTimeText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" KeyDown="OnFieldKeyDown"
+                                     AutomationProperties.Name="Time of the daily recap" />
+                        </WrapPanel>
+                        <TextBlock Style="{StaticResource Small}" Margin="28,4,0,0"
+                                   Text="How the day went and what you fixed. Off unless you tick it." />
+                        <TextBlock Style="{StaticResource Note}" Margin="28,6,0,0" Text="{Binding RecapNote}"
+                                   Visibility="{Binding RecapNote, Converter={StaticResource HiddenWhenEmpty}}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Apps Sprout leaves alone -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Apps Sprout leaves alone" Style="{StaticResource Heading}" />
+
+                        <TextBlock Text="Never quit" Style="{StaticResource SubHeading}" />
+                        <TextBlock Style="{StaticResource Small}" Margin="0,2,0,6"
+                                   Text="Sprout may still say one of these is using the most, but it never offers to quit or restart it. Windows itself, File Explorer, terminals and Sprout are always left alone." />
+                        <ItemsControl ItemsSource="{Binding NeverQuitRows}" ItemTemplate="{StaticResource ListRow}" IsTabStop="False"
+                                      AutomationProperties.Name="Never-quit list" />
+                        <TextBlock Style="{StaticResource Small}" Margin="0,4,0,0" Text="Nothing here yet."
+                                   Visibility="{Binding HasNoNeverQuit, Converter={StaticResource BoolToVisibility}}" />
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Style="{StaticResource Field}" Text="{Binding NewNeverQuit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     KeyDown="OnAddKeyDown" Tag="{Binding AddNeverQuitCommand}"
+                                     AutomationProperties.Name="Program to add to the never-quit list, such as code.exe" />
+                            <Button Grid.Column="1" Style="{StaticResource RowButton}" MinHeight="30" Margin="8,0,0,0" Content="Add"
+                                    Command="{Binding AddNeverQuitCommand}" AutomationProperties.Name="Add to the never-quit list" />
+                            <Button Grid.Column="2" Style="{StaticResource RowButton}" MinHeight="30" Margin="8,0,0,0" Content="Browse…"
+                                    Command="{Binding BrowseNeverQuitCommand}" AutomationProperties.Name="Choose a program for the never-quit list" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource Note}" Text="{Binding NeverQuitNote}"
+                                   Visibility="{Binding NeverQuitNote, Converter={StaticResource HiddenWhenEmpty}}" />
+
+                        <TextBlock Text="Allowed to be busy" Style="{StaticResource SubHeading}" Margin="0,20,0,0" />
+                        <TextBlock Style="{StaticResource Small}" Margin="0,2,0,6"
+                                   Text="For apps that are meant to work hard, like a renderer or a build. Their load doesn't count against the mood and they are never named as the cause." />
+                        <ItemsControl ItemsSource="{Binding BusyRows}" ItemTemplate="{StaticResource ListRow}" IsTabStop="False"
+                                      AutomationProperties.Name="Allowed-to-be-busy list" />
+                        <TextBlock Style="{StaticResource Small}" Margin="0,4,0,0" Text="Nothing here yet."
+                                   Visibility="{Binding HasNoBusy, Converter={StaticResource BoolToVisibility}}" />
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Style="{StaticResource Field}" Text="{Binding NewBusy, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     KeyDown="OnAddKeyDown" Tag="{Binding AddBusyCommand}"
+                                     AutomationProperties.Name="Full path of a program that is allowed to be busy" />
+                            <Button Grid.Column="1" Style="{StaticResource RowButton}" MinHeight="30" Margin="8,0,0,0" Content="Add"
+                                    Command="{Binding AddBusyCommand}" AutomationProperties.Name="Add to the allowed-to-be-busy list" />
+                            <Button Grid.Column="2" Style="{StaticResource RowButton}" MinHeight="30" Margin="8,0,0,0" Content="Browse…"
+                                    Command="{Binding BrowseBusyCommand}" AutomationProperties.Name="Choose a program that is allowed to be busy" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource Note}" Text="{Binding BusyNote}"
+                                   Visibility="{Binding BusyNote, Converter={StaticResource HiddenWhenEmpty}}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Developer leftovers -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Project folders" Style="{StaticResource Heading}" />
+                        <TextBlock Style="{StaticResource Small}" Margin="0,6,0,6"
+                                   Text="Where the report looks for developer leftovers: node_modules, bin and obj, and .venv folders. Sprout only measures them. It never opens your files and never deletes anything." />
+                        <ItemsControl ItemsSource="{Binding FolderRows}" ItemTemplate="{StaticResource ListRow}" IsTabStop="False"
+                                      AutomationProperties.Name="Project folders" />
+                        <TextBlock Style="{StaticResource Small}" Margin="0,4,0,0" Text="No folders yet, so the report skips this part."
+                                   Visibility="{Binding HasNoFolders, Converter={StaticResource BoolToVisibility}}" />
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Style="{StaticResource Field}" Text="{Binding NewFolder, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     KeyDown="OnAddKeyDown" Tag="{Binding AddFolderCommand}"
+                                     AutomationProperties.Name="Full path of a project folder to add" />
+                            <Button Grid.Column="1" Style="{StaticResource RowButton}" MinHeight="30" Margin="8,0,0,0" Content="Add"
+                                    Command="{Binding AddFolderCommand}" AutomationProperties.Name="Add the project folder" />
+                            <Button Grid.Column="2" Style="{StaticResource RowButton}" MinHeight="30" Margin="8,0,0,0" Content="Browse…"
+                                    Command="{Binding BrowseFolderCommand}" AutomationProperties.Name="Choose a project folder" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource Note}" Text="{Binding FolderNote}"
+                                   Visibility="{Binding FolderNote, Converter={StaticResource HiddenWhenEmpty}}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Advanced: the limits -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,12,0">
+                                <TextBlock Text="Advanced: when a mood starts" Style="{StaticResource Heading}" />
+                                <TextBlock Style="{StaticResource Small}" Margin="0,6,0,0"
+                                           Text="Sprout's own limits suit most PCs. Change one if a mood shows too easily, or too late." />
+                            </StackPanel>
+                            <Button Grid.Column="1" Style="{StaticResource RowButton}" VerticalAlignment="Top"
+                                    Content="{Binding AdvancedButtonText}" Command="{Binding ToggleAdvancedCommand}" />
+                        </Grid>
+
+                        <StackPanel Margin="0,8,0,0" Visibility="{Binding IsAdvancedOpen, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Wilted (memory)" Style="{StaticResource SubHeading}" Margin="0,8,0,2" />
+                            <WrapPanel>
+                                <TextBlock Style="{StaticResource Words}" Text="Less than" />
+                                <TextBox Style="{StaticResource NumberField}" Text="{Binding MemoryFreePercent, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         KeyDown="OnFieldKeyDown" AutomationProperties.Name="Wilted: free memory below, in percent" />
+                                <TextBlock Style="{StaticResource Words}" Text="% of memory free, for" />
+                                <TextBox Style="{StaticResource NumberField}" Text="{Binding MemoryMinutes, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         KeyDown="OnFieldKeyDown" AutomationProperties.Name="Wilted: for this many minutes" />
+                                <TextBlock Style="{StaticResource Words}" Text="minutes" />
+                            </WrapPanel>
+
+                            <TextBlock Text="Scorched (processor)" Style="{StaticResource SubHeading}" Margin="0,12,0,2" />
+                            <WrapPanel>
+                                <TextBlock Style="{StaticResource Words}" Text="Busier than" />
+                                <TextBox Style="{StaticResource NumberField}" Text="{Binding CpuPercent, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         KeyDown="OnFieldKeyDown" AutomationProperties.Name="Scorched: processor use above, in percent" />
+                                <TextBlock Style="{StaticResource Words}" Text="%, for" />
+                                <TextBox Style="{StaticResource NumberField}" Text="{Binding CpuMinutes, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         KeyDown="OnFieldKeyDown" AutomationProperties.Name="Scorched: for this many minutes" />
+                                <TextBlock Style="{StaticResource Words}" Text="minutes" />
+                            </WrapPanel>
+
+                            <TextBlock Text="Drowsy (battery)" Style="{StaticResource SubHeading}" Margin="0,12,0,2" />
+                            <WrapPanel>
+                                <TextBlock Style="{StaticResource Words}" Text="Below" />
+                                <TextBox Style="{StaticResource NumberField}" Text="{Binding BatteryPercent, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         KeyDown="OnFieldKeyDown" AutomationProperties.Name="Drowsy: battery below, in percent" />
+                                <TextBlock Style="{StaticResource Words}" Text="% and not plugged in" />
+                            </WrapPanel>
+
+                            <TextBlock Text="Root-bound (system drive)" Style="{StaticResource SubHeading}" Margin="0,12,0,2" />
+                            <WrapPanel>
+                                <TextBlock Style="{StaticResource Words}" Text="Less than" />
+                                <TextBox Style="{StaticResource NumberField}" Text="{Binding DiskFreePercent, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         KeyDown="OnFieldKeyDown" AutomationProperties.Name="Root-bound: free space below, in percent" />
+                                <TextBlock Style="{StaticResource Words}" Text="% free, or less than" />
+                                <TextBox Style="{StaticResource NumberField}" Text="{Binding DiskFreeGigabytes, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         KeyDown="OnFieldKeyDown" AutomationProperties.Name="Root-bound: free space below, in gigabytes" />
+                                <TextBlock Style="{StaticResource Words}" Text="GB free" />
+                            </WrapPanel>
+                            <TextBlock Style="{StaticResource Small}" Margin="0,4,0,0"
+                                       Text="On a very large drive a small percentage is still a lot of space. Set the percentage to 0 to go by gigabytes alone." />
+
+                            <TextBlock Style="{StaticResource Note}" Text="{Binding LimitsNote}"
+                                       Visibility="{Binding LimitsNote, Converter={StaticResource HiddenWhenEmpty}}" />
+                            <Border Margin="0,14,0,0" BorderBrush="{DynamicResource OutlineBrush}" BorderThickness="0,1,0,0" />
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource Small}" VerticalAlignment="Center" Margin="0,0,12,0"
+                                           Text="After a change Sprout judges afresh, so a mood that was showing can take a few minutes to come back. Why? in the flyout always shows the limits in use." />
+                                <Button Grid.Column="1" Style="{StaticResource RowButton}" Content="Use Sprout's limits"
+                                        Command="{Binding ResetLimitsCommand}" VerticalAlignment="Center" />
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Developer -->
+                <Border Style="{StaticResource Card}" Visibility="{Binding ShowDeveloper, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <TextBlock Text="For developers" Style="{StaticResource Heading}" />
+                        <CheckBox Style="{StaticResource Tick}" Margin="0,12,0,0" IsChecked="{Binding SimulateMode, Mode=TwoWay}"
+                                  Content="Start in simulate mode" />
+                        <TextBlock Style="{StaticResource Small}" Margin="28,4,0,0" Text="{Binding SimulateModeNote}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Where it all lives -->
+                <TextBlock Margin="2,16,2,0" Style="{StaticResource Small}"
+                           Text="Private by design: no account, nothing sent anywhere. Your settings stay on this PC, in" />
+                <TextBlock Margin="2,2,2,0" Style="{StaticResource Small}" Text="{Binding SettingsPath}" TextWrapping="Wrap" />
+                <WrapPanel Margin="-6,8,0,0">
+                    <Button Style="{StaticResource RowLink}" Content="Open that folder" Command="{Binding OpenDataFolderCommand}" />
+                    <Button Style="{StaticResource RowLink}" Content="Show the welcome again" Command="{Binding WelcomeCommand}" />
+                </WrapPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Border>
+</UserControl>

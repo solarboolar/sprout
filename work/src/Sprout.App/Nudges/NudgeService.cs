@@ -30,11 +30,11 @@ internal sealed class NudgeService : IDisposable
     private static readonly TimeSpan RecapLifetime = TimeSpan.FromHours(12);
 
     private readonly NudgePlanner _planner;
-    private readonly NudgeSettings _settings;
+    private NudgeSettings _settings;
     private readonly NudgePause _pause;
     private readonly Func<IToastSender> _createSender;
     private readonly Action<Action> _post;
-    private readonly string _plantName;
+    private string _plantName;
     private readonly bool _simulated;
     private readonly Func<GrowthStage, Mood, string?> _artFor;
     private readonly DayTally _tally;
@@ -82,6 +82,30 @@ internal sealed class NudgeService : IDisposable
 
     /// <summary>A notification was just handed to Windows.</summary>
     public event Action? Sent;
+
+    /// <summary>
+    /// What the user chose in Settings: on or off, quiet times, the gap, the pace and the
+    /// recap time. A change counts from the next reading; a nudge already sent stays as it is.
+    /// </summary>
+    public NudgeSettings Settings
+    {
+        get => _settings;
+        set => _settings = value ?? throw new ArgumentNullException(nameof(value));
+    }
+
+    /// <summary>The name notifications are sent in.</summary>
+    public string PlantName
+    {
+        get => _plantName;
+        set
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                _plantName = value;
+                _planner.PlantName = value;
+            }
+        }
+    }
 
     /// <summary>The nudge currently on screen or in the notification centre, if any.</summary>
     public Nudge? Shown => _shown;

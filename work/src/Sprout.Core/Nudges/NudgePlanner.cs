@@ -11,7 +11,7 @@ namespace Sprout.Core.Nudges;
 /// <item>A mood must have been showing for a while (<see cref="NudgeOptions.ShowsFor"/>).</item>
 /// <item>One problem (one mood) nudges at most once per
 /// <see cref="NudgeSettings.MinimumGapPerProblem"/>; reminders about a problem that stays get
-/// further apart each time.</item>
+/// further apart each time, unless the user chose another <see cref="ReminderPace"/>.</item>
 /// <item>"Not today" silences that problem until midnight.</item>
 /// <item>Paused or quiet time (call, full screen, presenting, Do Not Disturb): the nudge is
 /// held, and goes out afterwards only if the problem is still there.</item>
@@ -24,7 +24,7 @@ public sealed class NudgePlanner
 
     private readonly NudgeOptions _options;
     private readonly TimeZoneInfo _zone;
-    private readonly string _plantName;
+    private string _plantName;
     private readonly Dictionary<Mood, Track> _tracks = [];
 
     private DateTimeOffset? _lastReading;
@@ -41,6 +41,13 @@ public sealed class NudgePlanner
         {
             _tracks[mood] = new Track();
         }
+    }
+
+    /// <summary>The name in a nudge's title. The plant can be renamed while Sprout runs.</summary>
+    public string PlantName
+    {
+        get => _plantName;
+        set => _plantName = string.IsNullOrWhiteSpace(value) ? "Sprout" : value;
     }
 
     /// <summary>
@@ -100,7 +107,13 @@ public sealed class NudgePlanner
             return NudgeDecision.Wait(NudgeHold.TooSoon);
         }
 
-        if (track.LastNudgeAt is { } last && now - last < GapAfter(track.NudgesThisEpisode, settings.MinimumGapPerProblem))
+        if (settings.Reminders == ReminderPace.Once && track.NudgesThisEpisode >= 1)
+        {
+            // The user asked for one nudge per problem: this one has had its say until it goes away.
+            return NudgeDecision.Wait(NudgeHold.RateLimited);
+        }
+
+        if (track.LastNudgeAt is { } last && now - last < GapAfter(track.NudgesThisEpisode, settings))
         {
             return NudgeDecision.Wait(NudgeHold.RateLimited);
         }
@@ -167,19 +180,22 @@ public sealed class NudgePlanner
         _tracks.TryGetValue(mood, out var track) && track.SnoozedUntil is { } until && now < until ? until : null;
 
     /// <summary>The wait after the n-th nudge of one unbroken problem: the gap, then longer each time.</summary>
-    private TimeSpan GapAfter(int nudgesThisEpisode, TimeSpan minimumGap)
+    private TimeSpan GapAfter(int nudgesThisEpisode, NudgeSettings settings)
     {
+        var minimumGap = settings.MinimumGapPerProblem;
         if (minimumGap < TimeSpan.Zero)
         {
             minimumGap = TimeSpan.Zero;
         }
 
-        if (nudgesThisEpisode <= 1 || _options.ReminderBackoff <= 1)
+        // "Steady" is the user's choice to be reminded at the same pace every time.
+        var backoff = settings.Reminders == ReminderPace.Steady ? 1 : _options.ReminderBackoff;
+        if (nudgesThisEpisode <= 1 || backoff <= 1)
         {
             return minimumGap;
         }
 
-        var factor = Math.Pow(_options.ReminderBackoff, nudgesThisEpisode - 1);
+        var factor = Math.Pow(backoff, nudgesThisEpisode - 1);
         var longest = _options.LongestReminderGap > minimumGap ? _options.LongestReminderGap : minimumGap;
         var wanted = minimumGap.TotalSeconds * factor;
         return wanted >= longest.TotalSeconds ? longest : TimeSpan.FromSeconds(wanted);

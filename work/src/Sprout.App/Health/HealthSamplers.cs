@@ -25,17 +25,14 @@ internal sealed class LiveSampler : IHealthSampler
 {
     private readonly WindowsSensors _sensors;
     private readonly ISnapshotSource _source;
-    private readonly IMoodEngine _engine;
+    private IMoodEngine _engine;
+    private SproutSettings? _pending;
 
     public LiveSampler(SproutSettings settings)
     {
         _sensors = new WindowsSensors(SystemClock.Instance);
         _source = _sensors.CreateSnapshotSource();
-        _engine = new MoodEngine(
-            SystemClock.Instance,
-            settings.Thresholds,
-            new BusyList(settings.BusyAllowances),
-            new MoodEngineOptions { NeverQuit = settings.NeverQuit });
+        _engine = EngineFor(settings);
 
         // CPU figures are "since the previous sample", so the first sample only sets the baseline.
         _source.Capture();
@@ -43,13 +40,40 @@ internal sealed class LiveSampler : IHealthSampler
 
     public DateTimeOffset Now => SystemClock.Instance.Now;
 
+    /// <summary>
+    /// The limits, the busy list or the never-quit list changed in Settings. The next
+    /// reading is judged by the new rules. Safe to call from any thread.
+    /// </summary>
+    /// <remarks>
+    /// A mood needs its condition to last a few minutes, and the new engine starts that
+    /// count afresh: after a change Sprout takes a moment to make up its mind again, which
+    /// is better than judging old minutes by new limits.
+    /// </remarks>
+    public void Reconfigure(SproutSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        Interlocked.Exchange(ref _pending, settings);
+    }
+
     public (SystemSnapshot Snapshot, MoodResult Result) Sample(TimeSpan sinceLast)
     {
+        if (Interlocked.Exchange(ref _pending, null) is { } settings)
+        {
+            _engine = EngineFor(settings);
+        }
+
         var snapshot = _source.Capture();
         return (snapshot, _engine.Update(snapshot));
     }
 
     public void Dispose() => _sensors.Dispose();
+
+    /// <summary>The real engine with the user's thresholds, busy list and never-quit list.</summary>
+    internal static MoodEngine EngineFor(SproutSettings settings) => new(
+        SystemClock.Instance,
+        settings.Thresholds,
+        new BusyList(settings.BusyAllowances),
+        new MoodEngineOptions { NeverQuit = settings.NeverQuit });
 }
 
 /// <summary>

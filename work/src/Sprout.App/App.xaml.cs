@@ -10,6 +10,7 @@ using Sprout.App.Flyout;
 using Sprout.App.Health;
 using Sprout.App.Interop;
 using Sprout.App.Nudges;
+using Sprout.App.Onboarding;
 using Sprout.App.Plant;
 using Sprout.App.Report;
 using Sprout.App.Settings;
@@ -28,7 +29,7 @@ namespace Sprout.App;
 
 /// <summary>
 /// Puts the pieces together: sensors and mood engine on a background loop, the tray icon,
-/// the flyout, the hotkey. There is no main window.
+/// the flyout, the hotkey, and the settings that all of them follow. There is no main window.
 /// </summary>
 public partial class App : Application
 {
@@ -49,8 +50,25 @@ public partial class App : Application
     private ToastIdentity? _toastIdentity;
     private readonly Dictionary<(GrowthStage Stage, Mood Mood, int ArtVersion), string?> _toastPictures = [];
     private SimulatedSampler? _simulated;
+    private SettingsController? _settingsWindow;
+    private OnboardingWindow? _welcome;
+    private IStartupRegistration _startup = new PretendStartup();
+    private LivePolicy? _policy;
+    private LiveReportData? _liveReport;
+    private volatile LiveSampler? _liveSampler;
     private HealthUpdate? _latest;
+
+    /// <summary>The settings as last saved. Replaced, never edited; read from the sampling thread too.</summary>
+    private volatile SproutSettings _settings = new();
+
+    /// <summary>The settings file, or null for Sprout's own settings.json.</summary>
+    private string? _settingsPath;
+    private AppOptions _options = new();
+    private bool _simulate;
     private string _plantName = string.Empty;
+
+    /// <summary>Why the hotkey isn't working, for the settings window; null when it is (or none is set).</summary>
+    private string? _hotkeyProblem;
     private DispatcherTimer? _trimTimer;
     private long _artCheckedAt;
     private bool _openWhenReady;
@@ -73,9 +91,10 @@ public partial class App : Application
             args.Handled = true;
         };
 
-        var options = AppOptions.Parse(e.Args);
-        var settings = SettingsStore.Load();
-        var simulate = options.Simulate || settings.SimulateMode;
+        var options = _options = AppOptions.Parse(e.Args);
+        _settingsPath = options.SettingsFile is { } file ? Path.GetFullPath(file) : null;
+        var settings = _settings = SettingsStore.Load(_settingsPath);
+        var simulate = _simulate = options.Simulate || settings.SimulateMode;
         _sprites = new SpriteImages(SpriteImages.BuiltInFolder);
         _sprites.RefreshIfChanged();
 
@@ -84,6 +103,7 @@ public partial class App : Application
             FlyoutSnapshots.Save(folder, settings.PlantName, options.Stage ?? GrowthStage.Sprout, _sprites);
             ConfirmSnapshots.Save(folder, settings.PlantName);
             ReportSnapshots.Save(folder, settings.PlantName, options.Stage ?? GrowthStage.Sprout, _sprites);
+            SettingsSnapshots.Save(folder, settings.PlantName, _sprites.Sprite(GrowthStage.Seed, Mood.Thriving), WindowIcon());
             Shutdown();
             return;
         }
@@ -107,11 +127,11 @@ public partial class App : Application
         var nudges = new NudgePause(SystemClock.Instance);
         _viewModel = new FlyoutViewModel(settings.PlantName, _sprites.Sprite) { IsSimulated = simulate };
         _tray = new TrayController(_sprites, nudges, settings.PlantName, simulate);
-        _flyout = new FlyoutWindow(
-            _viewModel,
-            _tray.IconRect,
-            () => WindowsTheme.WantsDark(settings.Appearance),
-            options.KeepOpen);
+        _flyout = new FlyoutWindow(_viewModel, _tray.IconRect, WantsDark, options.KeepOpen);
+
+        // One policy for everything that asks "may this be quit?", so a change to the
+        // never-quit list reaches the actions and the report at the same moment.
+        _policy = new LivePolicy(WindowsAppActions.CreatePolicy(settings));
 
         _monitor = CreateMonitor(options, settings, simulate);
         _monitor.Updated += update => Dispatcher.BeginInvoke(() => OnHealth(update));
@@ -126,10 +146,7 @@ public partial class App : Application
 
         // Fix never acts from the flyout: it opens the confirm dialog, and only a yes there
         // reaches the actions (CLAUDE.md, hard rule 1).
-        _fixes = new FixFlow(
-            CreateActions(options, settings, simulate),
-            () => WindowsTheme.WantsDark(settings.Appearance),
-            settings.PlantName);
+        _fixes = new FixFlow(CreateActions(options, _policy, simulate), WantsDark, settings.PlantName);
         _fixes.Completed += OnFixCompleted;
         _fixes.Closed += () => TrimMemorySoon(cancel: false);
         _viewModel.FixRequested += fix => _fixes.Request(fix, near: new WindowInteropHelper(_flyout).Handle);
@@ -160,21 +177,59 @@ public partial class App : Application
         _tray.ToggleRequested += () => _flyout.Toggle();
         _tray.OpenRequested += OpenFlyout;
         _tray.ReportRequested += OpenReport;
-        _tray.SettingsRequested += () =>
-        {
-            OpenFlyout();
-            _viewModel.SettingsCommand.Execute(null);
-        };
+        _tray.SettingsRequested += OpenSettings;
         _tray.QuitRequested += Shutdown;
+
+        // Settings are saved by their window the moment they change; ApplySettings then
+        // brings the running app in line. Simulate mode never tells Windows to start Sprout.
+        _startup = simulate ? new PretendStartup() : new WindowsStartupRegistration();
+        _settingsWindow = new SettingsController(
+            _settingsPath,
+            WantsDark,
+            _startup,
+            simulate,
+            showDeveloper: BuildInfo.IsDevBuild || settings.SimulateMode,
+            WindowIcon);
+        _settingsWindow.Changed += ApplySettings;
+        _settingsWindow.WelcomeRequested += ShowWelcome;
+        _settingsWindow.OpenChanged += open => TrimMemorySoon(cancel: open);
+        _viewModel.SettingsRequested += OpenSettings;
 
         RegisterHotkey(settings);
         _instance.Listen(() => Dispatcher.BeginInvoke(OpenFlyout));
 
+        if (_startup is WindowsStartupRegistration registration && !BuildInfo.IsDevBuild)
+        {
+            // Sprout.exe may have moved since the choice was made. A development build leaves
+            // the entry alone, so trying one out never repoints the installed Sprout's startup.
+            var wanted = settings.StartWithWindows;
+            Task.Run(() => registration.Reconcile(wanted));
+        }
+
         _openWhenReady = options.OpenFlyout;
         _openReportWhenReady = options.OpenReport;
         _monitor.Start();
+
+        if (ShouldWelcome(settings, options, simulate))
+        {
+            Dispatcher.BeginInvoke(ShowWelcome, DispatcherPriority.ApplicationIdle);
+        }
+
+        if (options.OpenSettings)
+        {
+            Dispatcher.BeginInvoke(OpenSettings, DispatcherPriority.ApplicationIdle);
+        }
+
         TrimMemorySoon(cancel: false);
     }
+
+    /// <summary>
+    /// Whether the welcome opens by itself at start: on the first run, once. Simulate mode
+    /// reads the real settings.json, so there it only shows when asked for, or when a
+    /// settings file of its own was named; a trial run doesn't use up the real first run.
+    /// </summary>
+    internal static bool ShouldWelcome(SproutSettings settings, AppOptions options, bool simulate) =>
+        options.Welcome || (!settings.OnboardingDone && (!simulate || options.SettingsFile is not null));
 
     protected override void OnExit(ExitEventArgs e)
     {
@@ -186,6 +241,8 @@ public partial class App : Application
         }
 
         _hotkey?.Dispose();
+        _welcome?.Close();
+        _settingsWindow?.Close();
         _report?.Close();
         _monitor?.Dispose(); // saves the plant
         _history?.Dispose(); // after the monitor: writes the minute in progress
@@ -199,7 +256,7 @@ public partial class App : Application
         if (!simulate)
         {
             // The real engine with the user's thresholds, busy list and never-quit list.
-            return new HealthMonitor(() => new LiveSampler(settings), new FilePlantStore(), settings.PlantName);
+            return new HealthMonitor(CreateLiveSampler, new FilePlantStore(), settings.PlantName);
         }
 
         var simulated = new SimulatedSampler(
@@ -237,6 +294,20 @@ public partial class App : Application
         return monitor;
     }
 
+    /// <summary>Called on the sampling thread. Settings changed while the sensors were starting are not lost.</summary>
+    private LiveSampler CreateLiveSampler()
+    {
+        var used = _settings;
+        var sampler = new LiveSampler(used);
+        _liveSampler = sampler;
+        if (_settings is { } now && !ReferenceEquals(now, used))
+        {
+            sampler.Reconfigure(now);
+        }
+
+        return sampler;
+    }
+
     /// <summary>Notifications: the planner decides when, Windows shows them, and every button comes back here.</summary>
     private NudgeService CreateNudges(AppOptions options, SproutSettings settings, bool simulate, NudgePause pause)
     {
@@ -244,14 +315,12 @@ public partial class App : Application
         var identity = simulate ? ToastIdentity.Simulated(icon) : ToastIdentity.Live(icon);
         _toastIdentity = identity;
 
-        var nudgeSettings = settings.Nudges;
-        NudgeOptions? timing = null;
-        if (options.FastNudges)
-        {
-            // For trying things out: seconds where a real day has minutes.
-            timing = new NudgeOptions { ShowsFor = TimeSpan.FromSeconds(5), SettleAfterQuiet = TimeSpan.FromSeconds(5) };
-            nudgeSettings = nudgeSettings with { MinimumGapPerProblem = TimeSpan.FromMinutes(1) };
-        }
+        var nudgeSettings = NudgeSettingsFor(settings);
+
+        // For trying things out: seconds where a real day has minutes.
+        var timing = options.FastNudges
+            ? new NudgeOptions { ShowsFor = TimeSpan.FromSeconds(5), SettleAfterQuiet = TimeSpan.FromSeconds(5) }
+            : null;
 
         if (nudgeSettings.Enabled || nudgeSettings.NightlyRecapAt is not null)
         {
@@ -281,6 +350,11 @@ public partial class App : Application
         return service;
     }
 
+    /// <summary>The nudge settings as the planner gets them: the user's, plus the --fast-nudges shortcut.</summary>
+    private NudgeSettings NudgeSettingsFor(SproutSettings settings) => _options.FastNudges
+        ? settings.Nudges with { MinimumGapPerProblem = TimeSpan.FromMinutes(1) }
+        : settings.Nudges;
+
     /// <summary>The character's picture for a notification, saved once per stage, mood and art version.</summary>
     private string? ToastPicture(GrowthStage stage, Mood mood)
     {
@@ -300,7 +374,7 @@ public partial class App : Application
     }
 
     /// <summary>What carries a confirmed fix out.</summary>
-    private static IAppActions CreateActions(AppOptions options, SproutSettings settings, bool simulate)
+    private static IAppActions CreateActions(AppOptions options, IProtectedProcessPolicy policy, bool simulate)
     {
         if (simulate && options.ActOn is null)
         {
@@ -310,9 +384,7 @@ public partial class App : Application
 
         // The real thing, with the user's never-quit list. Simulate mode keeps its trial
         // runs out of the real history, as it does with the plant.
-        var real = new WindowsAppActions(
-            WindowsAppActions.CreatePolicy(settings),
-            log: simulate ? null : new HistoryActionLog());
+        var real = new WindowsAppActions(policy, log: simulate ? null : new HistoryActionLog());
 
         // Trying fixes on a test program: only fixes aimed at that program are real. The rest
         // of a simulated screen (servers, the bin, caches) is made up and stays pretended.
@@ -326,19 +398,16 @@ public partial class App : Application
     {
         IReportData data = _simulated is { } simulated
             ? new SimulatedReportData(() => simulated.Now, () => simulated.Current)
-            : new LiveReportData(settings.CleanupScanFolders);
+            : _liveReport = new LiveReportData(settings.CleanupScanFolders, settingsPath: _settingsPath);
 
-        return new ReportController(
-            data,
-            settings.PlantName,
-            WindowsAppActions.CreatePolicy(settings),
-            () => WindowsTheme.WantsDark(settings.Appearance),
-            _sprites!.Sprite,
-            ReportIcon);
+        return new ReportController(data, settings.PlantName, _policy!, WantsDark, _sprites!.Sprite, WindowIcon);
     }
 
-    /// <summary>The report's title-bar and taskbar icon: the tray's healthy plant.</summary>
-    private ImageSource? ReportIcon()
+    /// <summary>Light or dark, by the appearance setting as it is right now.</summary>
+    private bool WantsDark() => WindowsTheme.WantsDark(_settings.Appearance);
+
+    /// <summary>The title-bar and taskbar icon of Sprout's windows: the tray's healthy plant.</summary>
+    private ImageSource? WindowIcon()
     {
         try
         {
@@ -370,20 +439,199 @@ public partial class App : Application
         _report?.AfterFix(fix); // a server gone, an emptier bin, a new line under "Fixes you ran"
     }
 
+    /// <summary>Registers the hotkey from the settings, letting go of the one before it.</summary>
     private void RegisterHotkey(SproutSettings settings)
     {
+        _hotkey?.Dispose();
+        _hotkey = null;
+        _hotkeyProblem = null;
+
+        if (string.IsNullOrWhiteSpace(settings.Hotkey))
+        {
+            // Cleared in Settings: Sprout opens from its icon only.
+            _viewModel!.SetFooterNote("No hotkey set");
+            return;
+        }
+
         if (!HotkeyGesture.TryParse(settings.Hotkey, out var gesture))
         {
             _viewModel!.SetFooterNote("No hotkey set");
+            _hotkeyProblem = $"Sprout doesn't understand “{settings.Hotkey}” as a shortcut, so none is set. Choose a new one.";
             AppLog.Write("The hotkey in settings.json was not understood: " + settings.Hotkey);
             return;
         }
 
         _hotkey = new GlobalHotkey();
         _hotkey.Pressed += OpenFlyout;
-        _viewModel!.SetFooterNote(_hotkey.TryRegister(gesture)
-            ? gesture.ToString()
-            : $"{gesture} is used by another app");
+        if (_hotkey.TryRegister(gesture))
+        {
+            _viewModel!.SetFooterNote(gesture.ToString());
+            return;
+        }
+
+        _viewModel!.SetFooterNote($"{gesture} is used by another app");
+        _hotkeyProblem = $"{gesture} is already used by another app, so it won't open Sprout. Choose another one.";
+    }
+
+    /// <summary>
+    /// The saved settings changed: through the settings window, the welcome, or the file
+    /// itself. Brings the running app in line, touching only what depends on the part that
+    /// changed, so a new name doesn't restart the mood engine and a new limit doesn't
+    /// re-register the hotkey.
+    /// </summary>
+    private void ApplySettings(SproutSettings updated)
+    {
+        var changed = SettingsChanges.Between(_settings, updated);
+        _settings = updated;
+        if (changed == SettingsChange.None)
+        {
+            return;
+        }
+
+        if (changed.HasFlag(SettingsChange.PlantName))
+        {
+            Rename(updated.PlantName);
+        }
+
+        if (changed.HasFlag(SettingsChange.Hotkey))
+        {
+            RegisterHotkey(updated);
+            _settingsWindow?.ShowHotkeyProblem(_hotkeyProblem);
+        }
+
+        if (changed.HasFlag(SettingsChange.Appearance))
+        {
+            // The flyout, the confirm dialog and the welcome ask each time they open or come
+            // to the front. Windows that may be sitting open follow now.
+            _settingsWindow?.FollowTheme();
+            _report?.FollowTheme();
+        }
+
+        if (changed.HasFlag(SettingsChange.Nudges) && _nudgeService is { } nudges)
+        {
+            var wanted = NudgeSettingsFor(updated);
+            var hadAny = nudges.Settings.Enabled || nudges.Settings.NightlyRecapAt is not null;
+            nudges.Settings = wanted;
+            if (!hadAny && (wanted.Enabled || wanted.NightlyRecapAt is not null) && _toastIdentity is { } identity)
+            {
+                // Notifications were all off at start, so Windows hasn't been introduced to Sprout yet.
+                Task.Run(identity.EnsureRegistered);
+            }
+        }
+
+        if (changed.HasFlag(SettingsChange.NeverQuit))
+        {
+            _policy?.Use(WindowsAppActions.CreatePolicy(updated));
+        }
+
+        if (changed.HasFlag(SettingsChange.MoodRules))
+        {
+            // Simulate mode's moods are made up and follow no limits, so there is nothing to tell there.
+            _liveSampler?.Reconfigure(updated);
+            _monitor?.SampleNow();
+        }
+
+        if (changed.HasFlag(SettingsChange.CleanupScanFolders))
+        {
+            _liveReport?.UseScanFolders(updated.CleanupScanFolders);
+        }
+
+        if ((changed & (SettingsChange.NeverQuit | SettingsChange.CleanupScanFolders)) != 0)
+        {
+            _report?.Reload();
+        }
+
+        if (changed.HasFlag(SettingsChange.StartWithWindows))
+        {
+            // The user flipped the switch (or answered the welcome): that is the confirmation.
+            var done = _startup.Set(updated.StartWithWindows);
+            _settingsWindow?.ShowStartupState(_startup.Read(), failed: !done);
+        }
+
+        // SimulateMode and LocalSharingEnabled count from the next start; the window says so.
+    }
+
+    /// <summary>The plant got a new name: everything that says it follows, and the plant keeps growing as it was.</summary>
+    private void Rename(string name)
+    {
+        _plantName = name;
+        _viewModel?.Rename(name, _latest);
+        _tray?.Show(
+            _latest?.Result.Mood ?? Mood.Thriving,
+            _latest is { } latest ? FlyoutState.From(latest, name).Tooltip : name);
+        if (_fixes is not null)
+        {
+            _fixes.PlantName = name;
+        }
+
+        if (_nudgeService is not null)
+        {
+            _nudgeService.PlantName = name;
+        }
+
+        _report?.Rename(name);
+        _monitor?.Rename(name);
+    }
+
+    private void OpenSettings() => _settingsWindow?.Open(_hotkeyProblem);
+
+    /// <summary>The first-run welcome. Also reachable from Settings, for a second look.</summary>
+    private void ShowWelcome()
+    {
+        if (_welcome is { } open)
+        {
+            open.BringToFront();
+            return;
+        }
+
+        var viewModel = new OnboardingViewModel(
+            _settings,
+            SaveFromWelcome,
+            _sprites?.Sprite(_latest?.Stage ?? GrowthStage.Seed, Mood.Thriving),
+            WindowIcon(),
+            windows11: Environment.OSVersion.Version.Build >= 22000,
+            simulated: _simulate);
+        viewModel.TaskbarSettingsRequested += OpenTaskbarSettings;
+
+        var window = new OnboardingWindow(viewModel, WantsDark, WindowIcon());
+        window.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_welcome, window))
+            {
+                _welcome = null;
+            }
+
+            TrimMemorySoon(cancel: false);
+        };
+
+        _welcome = window;
+        TrimMemorySoon(cancel: true);
+        window.Open();
+    }
+
+    /// <summary>A step of the welcome was left with Next: save it, then act on it like any other settings change.</summary>
+    private SproutSettings? SaveFromWelcome(Func<SproutSettings, SproutSettings> change)
+    {
+        if (!SettingsStore.TryUpdate(change, out var saved, _settingsPath))
+        {
+            return null;
+        }
+
+        ApplySettings(saved);
+        return saved;
+    }
+
+    /// <summary>Opens Windows' own taskbar settings, where the tray icons are chosen. Looking is all this does.</summary>
+    private static void OpenTaskbarSettings()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo { FileName = "ms-settings:taskbar", UseShellExecute = true })?.Dispose();
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
+        {
+            AppLog.Write("Windows could not open its taskbar settings", e);
+        }
     }
 
     /// <summary>
@@ -395,7 +643,11 @@ public partial class App : Application
         _trimTimer ??= new DispatcherTimer(TrimDelay, DispatcherPriority.Background, (_, _) =>
         {
             _trimTimer!.Stop();
-            if (_flyout?.IsVisible != true && _fixes?.IsOpen != true && _report?.IsOpen != true)
+            if (_flyout?.IsVisible != true
+                && _fixes?.IsOpen != true
+                && _report?.IsOpen != true
+                && _settingsWindow?.IsOpen != true
+                && _welcome is null)
             {
                 using var process = Process.GetCurrentProcess();
                 NativeMethods.SetProcessWorkingSetSize(process.Handle, -1, -1);

@@ -73,7 +73,7 @@ changing them; if a change is needed, keep it additive and call it out.
 | `Nudges/` | `NudgePlanner` (when a mood becomes a notification), `Nudge`, `NudgeText`, `DayTally`, `RecapPlanner` |
 | `Report/` | `MoodTimeline`, `TroubleRanking`, `HistoryDigest` (the week worked out once), `DevLeftoverRules`, `ReportProtection`, `ReportText` |
 | `Sharing/` | `StatusDocument`, `StatusJson` (status.json for AI agents) |
-| `Settings/` | `SproutSettings`, `SettingsJson` |
+| `Settings/` | `SproutSettings`, `SettingsJson`, `ReminderPace`, the editing rules (`PlantNames`, `NeverQuitEntries`, `BusyAllowanceEdits`, `RecapTimes`), `SimpleLimits` (the limits shown in Settings), `SettingsChanges` (what differs between two versions) |
 | `Simulation/` | `FakeClock`, `FakeSensors`, `Scenarios` (one per mood), `SimulatedWeek` (a made-up week of history) |
 | `SproutPaths.cs` | data file locations |
 
