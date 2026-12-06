@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using Sprout.App.Plant;
+using Sprout.Core.Actions;
 using Sprout.Core.Growth;
 using Sprout.Core.Moods;
 using Sprout.Core.Signals;
@@ -23,6 +25,7 @@ internal sealed class HealthMonitor : IDisposable
     private readonly GrowthTracker _tracker = new();
     private readonly CancellationTokenSource _stop = new();
     private readonly SemaphoreSlim _wake = new(0, 1);
+    private readonly ConcurrentQueue<FixOffer> _fixes = new();
     private Task? _loop;
     private volatile bool _flyoutOpen;
 
@@ -53,6 +56,17 @@ internal sealed class HealthMonitor : IDisposable
         {
             SampleNow();
         }
+    }
+
+    /// <summary>
+    /// A fix did its job: the plant grows a little for it, and the next reading is taken
+    /// right away so the gauges show the difference. Safe to call from any thread.
+    /// </summary>
+    public void RecordFix(FixOffer fix)
+    {
+        ArgumentNullException.ThrowIfNull(fix);
+        _fixes.Enqueue(fix);
+        SampleNow();
     }
 
     /// <summary>Takes the next reading right away instead of waiting for the timer.</summary>
@@ -110,6 +124,11 @@ internal sealed class HealthMonitor : IDisposable
                     last = Stopwatch.GetTimestamp();
 
                     var (snapshot, result) = sampler.Sample(elapsed);
+                    while (_fixes.TryDequeue(out var fix))
+                    {
+                        plant = _tracker.RecordFix(plant, fix, sampler.Now);
+                    }
+
                     plant = _tracker.Advance(plant, result, elapsed);
                     var stage = StageOverride ?? _tracker.StageOf(plant, sampler.Now);
 

@@ -1,8 +1,10 @@
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Sprout.App.Confirm;
 using Sprout.App.Dev;
 using Sprout.App.Flyout;
 using Sprout.App.Health;
@@ -11,10 +13,13 @@ using Sprout.App.Plant;
 using Sprout.App.Settings;
 using Sprout.App.Sprites;
 using Sprout.App.Tray;
+using Sprout.Core.Actions;
+using Sprout.Core.Apps;
 using Sprout.Core.Growth;
 using Sprout.Core.Moods;
 using Sprout.Core.Settings;
 using Sprout.Core.Time;
+using Sprout.Windows.Actions;
 
 namespace Sprout.App;
 
@@ -34,6 +39,7 @@ public partial class App : Application
     private TrayController? _tray;
     private HealthMonitor? _monitor;
     private GlobalHotkey? _hotkey;
+    private FixFlow? _fixes;
     private SimulatedSampler? _simulated;
     private HealthUpdate? _latest;
     private string _plantName = string.Empty;
@@ -66,6 +72,7 @@ public partial class App : Application
         if (options.SnapshotFolder is { } folder)
         {
             FlyoutSnapshots.Save(folder, settings.PlantName, options.Stage ?? GrowthStage.Sprout, _sprites);
+            ConfirmSnapshots.Save(folder, settings.PlantName);
             Shutdown();
             return;
         }
@@ -97,6 +104,16 @@ public partial class App : Application
 
         _monitor = CreateMonitor(options, settings, simulate);
         _monitor.Updated += update => Dispatcher.BeginInvoke(() => OnHealth(update));
+
+        // Fix never acts from the flyout: it opens the confirm dialog, and only a yes there
+        // reaches the actions (CLAUDE.md, hard rule 1).
+        _fixes = new FixFlow(
+            CreateActions(options, settings, simulate),
+            () => WindowsTheme.WantsDark(settings.Appearance),
+            settings.PlantName);
+        _fixes.Completed += OnFixCompleted;
+        _fixes.Closed += () => TrimMemorySoon(cancel: false);
+        _viewModel.FixRequested += fix => _fixes.Request(fix, near: new WindowInteropHelper(_flyout).Handle);
         _flyout.Opening += OnFlyoutOpening;
         _flyout.OpenChanged += open => _monitor.SetFlyoutOpen(open);
         _flyout.OpenChanged += open => TrimMemorySoon(cancel: open);
@@ -140,7 +157,9 @@ public partial class App : Application
             return new HealthMonitor(() => new LiveSampler(settings), new FilePlantStore(), settings.PlantName);
         }
 
-        var simulated = new SimulatedSampler(options.Mood ?? Mood.Thriving);
+        var simulated = new SimulatedSampler(
+            options.Mood ?? Mood.Thriving,
+            options.ActOn is { } target ? new AppId(Path.GetFullPath(target)) : null);
         _simulated = simulated;
         var monitor = new HealthMonitor(() => simulated, new MemoryPlantStore(), settings.PlantName)
         {
@@ -164,6 +183,34 @@ public partial class App : Application
         return monitor;
     }
 
+    /// <summary>What carries a confirmed fix out.</summary>
+    private static IAppActions CreateActions(AppOptions options, SproutSettings settings, bool simulate)
+    {
+        if (simulate && options.ActOn is null)
+        {
+            // Made-up culprits get pretended fixes: nothing on this PC changes.
+            return new SimulatedAppActions();
+        }
+
+        // The real thing, with the user's never-quit list. Simulate mode keeps its trial
+        // runs out of the real history, as it does with the plant.
+        return new WindowsAppActions(
+            WindowsAppActions.CreatePolicy(settings),
+            log: simulate ? null : new HistoryActionLog());
+    }
+
+    private void OnFixCompleted(FixOffer fix, ActionResult result)
+    {
+        if (result.Succeeded)
+        {
+            _monitor?.RecordFix(fix); // the plant grows a little, and the gauges catch up
+        }
+        else
+        {
+            _monitor?.SampleNow();
+        }
+    }
+
     private void RegisterHotkey(SproutSettings settings)
     {
         if (!HotkeyGesture.TryParse(settings.Hotkey, out var gesture))
@@ -181,15 +228,15 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Starting up and drawing the flyout touch far more memory than sitting in the tray
-    /// needs. A little while after either, hand the unused part back to Windows.
+    /// Starting up and drawing the flyout or the confirm dialog touch far more memory than
+    /// sitting in the tray needs. A little while after each, hand the unused part back to Windows.
     /// </summary>
     private void TrimMemorySoon(bool cancel)
     {
         _trimTimer ??= new DispatcherTimer(TrimDelay, DispatcherPriority.Background, (_, _) =>
         {
             _trimTimer!.Stop();
-            if (_flyout?.IsVisible != true)
+            if (_flyout?.IsVisible != true && _fixes?.IsOpen != true)
             {
                 using var process = Process.GetCurrentProcess();
                 NativeMethods.SetProcessWorkingSetSize(process.Handle, -1, -1);

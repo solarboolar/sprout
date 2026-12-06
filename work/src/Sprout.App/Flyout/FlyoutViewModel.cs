@@ -38,8 +38,8 @@ internal sealed class FlyoutViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Raised when the user presses Fix. The confirm dialog (the next step) subscribes here;
-    /// nothing is ever run from the flyout itself (CLAUDE.md, hard rule 1).
+    /// Raised when the user presses Fix. The confirm flow subscribes here; nothing is ever
+    /// run from the flyout itself (CLAUDE.md, hard rule 1).
     /// </summary>
     public event Action<FixOffer>? FixRequested;
 
@@ -144,7 +144,8 @@ internal sealed class FlyoutViewModel : ObservableObject
             return;
         }
 
-        ShowNotice($"“{fix.Title}” will ask you to confirm first. That step isn't built yet, so nothing was changed.");
+        // Only when nothing is listening, which the app never lets happen: say so rather than act.
+        ShowNotice($"“{fix.Title}” has to ask you first, and that isn't available right now, so nothing was changed.");
     }
 
     private void ToggleWhy()
