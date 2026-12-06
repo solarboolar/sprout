@@ -144,12 +144,14 @@ public class SettingsViewModelTests
         rig.ViewModel.ChangeHotkeyCommand.Execute(null);
         Assert.True(rig.ViewModel.IsCapturingHotkey);
         Assert.Contains("Press", rig.ViewModel.HotkeyText);
+        Assert.Contains("Waiting", rig.ViewModel.HotkeyHelp);
 
         Assert.True(rig.ViewModel.CaptureHotkey("Ctrl+Alt+J"));
 
         Assert.False(rig.ViewModel.IsCapturingHotkey);
         Assert.Equal("Ctrl+Alt+J", rig.Saved.Hotkey);
         Assert.Equal("Ctrl+Alt+J", rig.ViewModel.HotkeyText);
+        Assert.Equal("Now Ctrl+Alt+J. Press to change it.", rig.ViewModel.HotkeyHelp);
         Assert.Null(rig.ViewModel.HotkeyNote);
     }
 

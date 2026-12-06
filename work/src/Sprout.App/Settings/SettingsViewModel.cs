@@ -204,6 +204,14 @@ internal sealed class SettingsViewModel : ObservableObject
         ? "Press the new shortcut…"
         : HotkeyGesture.TryParse(_settings.Hotkey, out var gesture) ? gesture.ToString() : "None";
 
+    /// <summary>
+    /// For screen readers: the button is named by its label, so the shortcut it currently
+    /// shows is said here, along with what pressing it does.
+    /// </summary>
+    public string HotkeyHelp => IsCapturingHotkey
+        ? "Waiting for the new shortcut. Esc cancels."
+        : $"Now {HotkeyText}. Press to change it.";
+
     public bool IsCapturingHotkey { get; private set; }
 
     public bool HasHotkey => HotkeyGesture.TryParse(_settings.Hotkey, out _);

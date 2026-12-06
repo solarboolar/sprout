@@ -159,7 +159,7 @@
                                     Content="{Binding HotkeyText}" Command="{Binding ChangeHotkeyCommand}"
                                     PreviewKeyDown="OnHotkeyKeyDown" LostKeyboardFocus="OnHotkeyLostFocus"
                                     AutomationProperties.LabeledBy="{Binding ElementName=HotkeyLabel}"
-                                    AutomationProperties.HelpText="Press to change the shortcut" />
+                                    AutomationProperties.HelpText="{Binding HotkeyHelp}" />
                             <Button Style="{StaticResource RowLink}" Content="Remove the shortcut" Command="{Binding ClearHotkeyCommand}"
                                     VerticalAlignment="Center"
                                     Visibility="{Binding HasHotkey, Converter={StaticResource BoolToVisibility}}" />
