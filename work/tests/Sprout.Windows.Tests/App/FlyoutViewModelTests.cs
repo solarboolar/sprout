@@ -123,7 +123,7 @@ public class FlyoutViewModelTests
     }
 
     [Fact]
-    public void Report_and_settings_say_they_are_not_built_yet()
+    public void Report_and_settings_say_so_when_there_is_nothing_to_open()
     {
         var viewModel = Showing(Mood.Thriving);
 

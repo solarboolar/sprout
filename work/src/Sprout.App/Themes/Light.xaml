@@ -25,4 +25,12 @@
     <SolidColorBrush x:Key="TileScorchedBrush" Color="#FBE2D4" />
     <SolidColorBrush x:Key="TileDrowsyBrush" Color="#E2E5F1" />
     <SolidColorBrush x:Key="TileRootBoundBrush" Color="#EFE1CF" />
+
+    <!-- The report's timeline: one colour per mood. Checked for colour-blind readers against
+         this theme's background; the report still labels every day in words. -->
+    <SolidColorBrush x:Key="MoodThrivingBrush" Color="#3EA370" />
+    <SolidColorBrush x:Key="MoodWiltedBrush" Color="#D6AB00" />
+    <SolidColorBrush x:Key="MoodScorchedBrush" Color="#AB332B" />
+    <SolidColorBrush x:Key="MoodDrowsyBrush" Color="#3B6DE3" />
+    <SolidColorBrush x:Key="MoodRootBoundBrush" Color="#7E279B" />
 </ResourceDictionary>

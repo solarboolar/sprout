@@ -1,0 +1,569 @@
+<UserControl x:Class="Sprout.App.Report.ReportView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Sprout.App.Report"
+             xmlns:moods="clr-namespace:Sprout.Core.Moods;assembly=Sprout.Core"
+             FontFamily="Segoe UI" FontSize="13"
+             Foreground="{DynamicResource TextBrush}"
+             UseLayoutRounding="True" SnapsToDevicePixels="True"
+             TextOptions.TextFormattingMode="Display">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- First: the palette. ReportView.ApplyTheme swaps this one for Dark.xaml. -->
+                <ResourceDictionary Source="/Sprout;component/Themes/Light.xaml" />
+                <ResourceDictionary Source="/Sprout;component/Themes/Controls.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+            <local:HiddenWhenTrueConverter x:Key="HiddenWhenTrue" />
+
+            <Style x:Key="Muted" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <Style x:Key="Small" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                <Setter Property="FontSize" Value="12" />
+            </Style>
+            <Style x:Key="Heading" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="15" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
+            </Style>
+            <Style x:Key="SubHeading" TargetType="TextBlock">
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Margin" Value="0,16,0,0" />
+                <Setter Property="AutomationProperties.HeadingLevel" Value="Level3" />
+            </Style>
+            <Style x:Key="ColumnHead" TargetType="TextBlock" BasedOn="{StaticResource Small}">
+                <Setter Property="TextAlignment" Value="Right" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+
+            <Style x:Key="Card" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource OutlineBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Padding" Value="16,14,16,14" />
+                <Setter Property="Margin" Value="0,12,0,0" />
+            </Style>
+
+            <!-- A line between rows of a list. -->
+            <Style x:Key="Row" TargetType="Border">
+                <Setter Property="BorderBrush" Value="{DynamicResource OutlineBrush}" />
+                <Setter Property="BorderThickness" Value="0,1,0,0" />
+                <Setter Property="Padding" Value="0,8,0,8" />
+            </Style>
+
+            <!-- A button inside a row: smaller than the flyout's. Its label ends in "…" because it asks first. -->
+            <Style x:Key="RowButton" TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                <Setter Property="Padding" Value="10,3" />
+                <Setter Property="MinHeight" Value="26" />
+                <Setter Property="MinWidth" Value="72" />
+            </Style>
+            <Style x:Key="RowLink" TargetType="Button" BasedOn="{StaticResource LinkButton}">
+                <Setter Property="Padding" Value="8,3" />
+                <Setter Property="MinHeight" Value="26" />
+            </Style>
+
+            <!-- Today / 7 days, and the two ways to sort the table: the chosen one is filled in. -->
+            <Style x:Key="Choice" TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                <Setter Property="Padding" Value="12,4" />
+                <Setter Property="MinHeight" Value="28" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                        <Setter Property="Background" Value="{DynamicResource TrackBrush}" />
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="SortHead" TargetType="Button" BasedOn="{StaticResource LinkButton}">
+                <Setter Property="Padding" Value="6,2" />
+                <Setter Property="MinHeight" Value="22" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="HorizontalAlignment" Value="Right" />
+                <Setter Property="Margin" Value="0,0,-6,0" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+
+            <!-- The tile behind the character takes the mood's colour, as in the flyout. -->
+            <Style x:Key="MoodTile" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource TileThrivingBrush}" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Mood}" Value="{x:Static moods:Mood.Wilted}">
+                        <Setter Property="Background" Value="{DynamicResource TileWiltedBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Mood}" Value="{x:Static moods:Mood.Scorched}">
+                        <Setter Property="Background" Value="{DynamicResource TileScorchedBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Mood}" Value="{x:Static moods:Mood.Drowsy}">
+                        <Setter Property="Background" Value="{DynamicResource TileDrowsyBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Mood}" Value="{x:Static moods:Mood.RootBound}">
+                        <Setter Property="Background" Value="{DynamicResource TileRootBoundBrush}" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+
+            <!-- The timeline's colours. The legend below the strips names each one. Named, not implicit:
+                 an implicit style doesn't reach a plain element inside a row template. -->
+            <Style x:Key="Strip" TargetType="local:MoodStrip">
+                <Setter Property="TrackBrush" Value="{DynamicResource TrackBrush}" />
+                <Setter Property="NowBrush" Value="{DynamicResource TextBrush}" />
+                <Setter Property="ThrivingBrush" Value="{DynamicResource MoodThrivingBrush}" />
+                <Setter Property="WiltedBrush" Value="{DynamicResource MoodWiltedBrush}" />
+                <Setter Property="ScorchedBrush" Value="{DynamicResource MoodScorchedBrush}" />
+                <Setter Property="DrowsyBrush" Value="{DynamicResource MoodDrowsyBrush}" />
+                <Setter Property="RootBoundBrush" Value="{DynamicResource MoodRootBoundBrush}" />
+            </Style>
+            <Style x:Key="Swatch" TargetType="Border">
+                <Setter Property="Width" Value="10" />
+                <Setter Property="Height" Value="10" />
+                <Setter Property="CornerRadius" Value="2" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Background" Value="{DynamicResource MoodThrivingBrush}" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Mood}" Value="{x:Static moods:Mood.Wilted}">
+                        <Setter Property="Background" Value="{DynamicResource MoodWiltedBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Mood}" Value="{x:Static moods:Mood.Scorched}">
+                        <Setter Property="Background" Value="{DynamicResource MoodScorchedBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Mood}" Value="{x:Static moods:Mood.Drowsy}">
+                        <Setter Property="Background" Value="{DynamicResource MoodDrowsyBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Mood}" Value="{x:Static moods:Mood.RootBound}">
+                        <Setter Property="Background" Value="{DynamicResource MoodRootBoundBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsMood}" Value="False">
+                        <!-- "Not recorded" is the empty track: outlined, so it shows on the card in both themes. -->
+                        <Setter Property="Background" Value="{DynamicResource TrackBrush}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource MutedBrush}" />
+                        <Setter Property="BorderThickness" Value="1" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+
+            <!-- A thin scroll bar in Sprout's own colours: the standard one stays light in the dark theme. -->
+            <Style x:Key="ScrollPage" TargetType="RepeatButton">
+                <Setter Property="Focusable" Value="False" />
+                <Setter Property="IsTabStop" Value="False" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RepeatButton">
+                            <Border Background="Transparent" />
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="ScrollThumb" TargetType="Thumb">
+                <Setter Property="IsTabStop" Value="False" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Thumb">
+                            <Border x:Name="Grip" Margin="3,2" CornerRadius="3" Background="{DynamicResource MutedBrush}" Opacity="0.45" />
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Grip" Property="Opacity" Value="0.8" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style TargetType="ScrollBar">
+                <Setter Property="Width" Value="12" />
+                <Setter Property="MinWidth" Value="12" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ScrollBar">
+                            <Grid Background="Transparent">
+                                <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                    <Track.DecreaseRepeatButton>
+                                        <RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource ScrollPage}" />
+                                    </Track.DecreaseRepeatButton>
+                                    <Track.IncreaseRepeatButton>
+                                        <RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource ScrollPage}" />
+                                    </Track.IncreaseRepeatButton>
+                                    <Track.Thumb>
+                                        <Thumb Style="{StaticResource ScrollThumb}" MinHeight="24" />
+                                    </Track.Thumb>
+                                </Track>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- One row of most lists: what it is, how big, and at most one thing to do about it. -->
+            <DataTemplate x:Key="ReportRow">
+                <Border Style="{StaticResource Row}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" MinWidth="72" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Margin="0,1,0,0" Text="{Binding Detail}" Style="{StaticResource Small}" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Margin="12,0,0,0" Text="{Binding Value}" TextAlignment="Right"
+                                   VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="2" Margin="8,0,0,0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="Open folder" Style="{StaticResource RowLink}"
+                                    Command="{Binding DataContext.OpenFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding Folder}"
+                                    AutomationProperties.Name="{Binding Name, StringFormat='Open the folder of {0}'}"
+                                    Visibility="{Binding HasFolder, Converter={StaticResource BoolToVisibility}}" />
+                            <Button Margin="4,0,0,0" Content="{Binding FixLabel}" Style="{StaticResource RowButton}"
+                                    Command="{Binding DataContext.FixCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding Fix}"
+                                    AutomationProperties.Name="{Binding FixName}"
+                                    ToolTip="Asks before anything happens"
+                                    Visibility="{Binding HasFix, Converter={StaticResource BoolToVisibility}}" />
+                            <TextBlock Margin="4,0,0,0" Text="Protected" Style="{StaticResource Small}" VerticalAlignment="Center"
+                                       ToolTip="{Binding LeftAlone}" AutomationProperties.HelpText="{Binding LeftAlone}"
+                                       Visibility="{Binding IsLeftAlone, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Border x:Name="Root" Background="{DynamicResource WindowBrush}">
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel MaxWidth="760" Margin="24,20,24,24">
+
+                <!-- Who this is about and how it is doing right now. -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="76" Height="76" CornerRadius="10" Style="{StaticResource MoodTile}">
+                        <Image Source="{Binding Sprite}" Width="{Binding SpriteWidth}" Height="{Binding SpriteHeight}"
+                               Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Title}" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                   AutomationProperties.HeadingLevel="Level1" />
+                        <TextBlock Margin="0,2,0,0" Style="{StaticResource Muted}">
+                            <Run Text="{Binding MoodLabel, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" /><Run Text="  " /><Run Text="{Binding Summary, Mode=OneWay}" />
+                        </TextBlock>
+                        <Border Margin="0,6,0,0" HorizontalAlignment="Left" CornerRadius="9" Padding="8,1,8,2"
+                                Background="{DynamicResource WatchTintBrush}"
+                                Visibility="{Binding IsSimulated, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Made-up data: simulate mode" FontSize="12" Foreground="{DynamicResource WatchBrush}" FontWeight="SemiBold" />
+                        </Border>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
+                        <Button Content="Today" Style="{StaticResource Choice}" Tag="{Binding IsToday}" Command="{Binding TodayCommand}"
+                                AutomationProperties.Name="Show today" />
+                        <Button Margin="6,0,0,0" Content="7 days" Style="{StaticResource Choice}" Tag="{Binding IsWeek}" Command="{Binding WeekCommand}"
+                                AutomationProperties.Name="Show the last 7 days" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Timeline: every mood, when and for how long. -->
+                <Border Style="{StaticResource Card}" Margin="0,18,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Timeline" Style="{StaticResource Heading}" />
+                        <TextBlock Margin="0,2,0,0" Text="Reading the last 7 days…" Style="{StaticResource Muted}"
+                                   Visibility="{Binding IsReadingHistory, Converter={StaticResource BoolToVisibility}}" />
+                        <StackPanel Visibility="{Binding HasTimeline, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Margin="0,2,0,0" Text="{Binding Timeline.Summary}" Style="{StaticResource Muted}" />
+                            <ItemsControl Margin="0,12,0,0" ItemsSource="{Binding Timeline.Days}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,0,0,4" AutomationProperties.Name="{Binding AccessibleName}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="84" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="190" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                            <local:MoodStrip Grid.Column="1" Height="26" Style="{StaticResource Strip}" Segments="{Binding Segments}" NowAt="{Binding NowAt}"
+                                                             AutomationProperties.Name="{Binding AccessibleName}" />
+                                            <TextBlock Grid.Column="2" Margin="12,0,0,0" Text="{Binding Note}" Style="{StaticResource Small}"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="84" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="190" />
+                                </Grid.ColumnDefinitions>
+                                <local:HourAxis Grid.Column="1" Foreground="{DynamicResource MutedBrush}" />
+                            </Grid>
+                            <ItemsControl Margin="84,8,0,-4" ItemsSource="{Binding Timeline.Legend}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,18,4">
+                                            <Border Style="{StaticResource Swatch}" />
+                                            <TextBlock Margin="6,0,0,0" Text="{Binding Label}" />
+                                            <TextBlock Margin="5,0,0,0" Text="{Binding Time}" Foreground="{DynamicResource MutedBrush}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Who was behind the trouble in the period shown. -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding PeriodWords, StringFormat='Behind the trouble {0}'}" Style="{StaticResource Heading}" />
+                        <TextBlock Margin="0,2,0,0" Style="{StaticResource Muted}"
+                                   Text="For each minute something was wrong: the app using the most memory, or the most of the processor." />
+                        <ItemsControl Margin="0,10,0,0" ItemsSource="{Binding Trouble.Rows}" Focusable="False"
+                                      Visibility="{Binding HasTroubleRows, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Row}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="170" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" MinWidth="84" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <ProgressBar Grid.Column="1" Style="{StaticResource GaugeBar}" Foreground="{DynamicResource MutedBrush}"
+                                                         Value="{Binding Share, Mode=OneWay}" VerticalAlignment="Center"
+                                                         AutomationProperties.Name="{Binding Name}" />
+                                            <TextBlock Grid.Column="2" Margin="12,0,0,0" Text="{Binding Time}" TextAlignment="Right" />
+                                            <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Margin="0,1,0,0" Text="{Binding Detail}" Style="{StaticResource Small}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Margin="0,10,0,0" Text="{Binding TroubleEmptyText}" Style="{StaticResource Muted}"
+                                   Visibility="{Binding HasTroubleRows, Converter={StaticResource HiddenWhenTrue}}" />
+                        <TextBlock Margin="0,6,0,0" Text="{Binding Trouble.Footnote}" Style="{StaticResource Small}"
+                                   Visibility="{Binding HasTroubleFootnote, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- What is running now. Live: follows each reading. -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Apps right now" Style="{StaticResource Heading}" />
+                        <Grid Margin="0,8,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="96" />
+                                <ColumnDefinition Width="96" />
+                                <ColumnDefinition Width="104" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="App" Style="{StaticResource Small}" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Content="{Binding MemoryHead}" Style="{StaticResource SortHead}"
+                                    Tag="{Binding SortedByMemory}" Command="{Binding SortByMemoryCommand}"
+                                    AutomationProperties.Name="Sort by memory" />
+                            <Button Grid.Column="2" Content="{Binding ProcessorHead}" Style="{StaticResource SortHead}"
+                                    Tag="{Binding SortedByProcessor}" Command="{Binding SortByProcessorCommand}"
+                                    AutomationProperties.Name="Sort by processor" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Apps}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Row}" Padding="0,6,0,6" AutomationProperties.Name="{Binding AccessibleName}">
+                                        <Grid MinHeight="28">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="96" />
+                                                <ColumnDefinition Width="96" />
+                                                <ColumnDefinition Width="104" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Processes}" Style="{StaticResource Small}" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1" Text="{Binding Memory}" TextAlignment="Right" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Processor}" TextAlignment="Right" VerticalAlignment="Center" />
+                                            <Button Grid.Column="3" Content="Quit…" Style="{StaticResource RowButton}" HorizontalAlignment="Right"
+                                                    Command="{Binding DataContext.FixCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding Fix}"
+                                                    AutomationProperties.Name="{Binding FixName}"
+                                                    ToolTip="Asks before anything happens"
+                                                    Visibility="{Binding HasFix, Converter={StaticResource BoolToVisibility}}" />
+                                            <TextBlock Grid.Column="3" Text="Protected" Style="{StaticResource Small}"
+                                                       HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                       ToolTip="{Binding LeftAlone}" AutomationProperties.HelpText="{Binding LeftAlone}"
+                                                       Visibility="{Binding IsLeftAlone, Converter={StaticResource BoolToVisibility}}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Margin="0,4,0,0" Text="Waiting for the first reading…" Style="{StaticResource Muted}"
+                                   Visibility="{Binding HasApps, Converter={StaticResource HiddenWhenTrue}}" />
+                        <Button Margin="-8,4,0,-6" HorizontalAlignment="Left" Content="{Binding ShowAllAppsText}" Style="{StaticResource RowLink}"
+                                Command="{Binding ShowAllAppsCommand}"
+                                Visibility="{Binding CanShowMoreApps, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Memory that only ever goes up. -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Apps that keep growing" Style="{StaticResource Heading}" />
+                        <TextBlock Margin="0,2,0,0" Style="{StaticResource Muted}"
+                                   Text="Memory that climbs for hours and never comes back down." />
+                        <ItemsControl Margin="0,10,0,-8" ItemsSource="{Binding Leaks}" ItemTemplate="{StaticResource ReportRow}" Focusable="False"
+                                      Visibility="{Binding HasLeaks, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Margin="0,10,0,0" Text="{Binding LeaksEmptyText}" Style="{StaticResource Muted}"
+                                   Visibility="{Binding HasLeaks, Converter={StaticResource HiddenWhenTrue}}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Programs listening on a port. -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Local servers" Style="{StaticResource Heading}" />
+                        <TextBlock Margin="0,2,0,0" Style="{StaticResource Muted}"
+                                   Text="Programs on this PC that are waiting for connections." />
+                        <ItemsControl Margin="0,10,0,-8" ItemsSource="{Binding Ports.Rows}" ItemTemplate="{StaticResource ReportRow}" Focusable="False"
+                                      Visibility="{Binding HasPortRows, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Margin="0,10,0,0" Text="{Binding PortsEmptyText}" Style="{StaticResource Muted}"
+                                   Visibility="{Binding HasPortRows, Converter={StaticResource HiddenWhenTrue}}" />
+                        <TextBlock Margin="0,12,0,0" Text="{Binding Ports.ProtectedNote}" Style="{StaticResource Small}"
+                                   Visibility="{Binding HasPortsNote, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- What takes up room. Sizes only: Sprout never opens a file. -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Space" Style="{StaticResource Heading}" />
+                        <TextBlock Margin="0,2,0,0" Style="{StaticResource Muted}"
+                                   Text="Places that fill up quietly. Sprout adds up file sizes; it never opens a file." />
+                        <ItemsControl Margin="0,10,0,-8" ItemsSource="{Binding Space}" ItemTemplate="{StaticResource ReportRow}" Focusable="False"
+                                      Visibility="{Binding HasSpace, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Margin="0,10,0,0" Text="Measuring…" Style="{StaticResource Muted}"
+                                   Visibility="{Binding HasSpace, Converter={StaticResource HiddenWhenTrue}}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Developer caches and build leftovers. -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Developer leftovers" Style="{StaticResource Heading}" />
+                        <TextBlock Margin="0,2,0,0" Style="{StaticResource Muted}"
+                                   Text="Caches that tools build up and can rebuild. Clean shows the tool's own command first and runs it only if you say yes." />
+                        <ItemsControl Margin="0,10,0,-8" ItemsSource="{Binding Leftovers.Caches}" ItemTemplate="{StaticResource ReportRow}" Focusable="False"
+                                      Visibility="{Binding HasCaches, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Margin="0,10,0,0" Text="{Binding CachesEmptyText}" Style="{StaticResource Muted}"
+                                   Visibility="{Binding HasCaches, Converter={StaticResource HiddenWhenTrue}}" />
+
+                        <StackPanel Visibility="{Binding HasLeftovers, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="In your project folders" Style="{StaticResource SubHeading}" />
+                            <TextBlock Margin="0,2,0,0" Text="{Binding Leftovers.FoldersNote}" Style="{StaticResource Muted}" />
+                            <ItemsControl Margin="0,10,0,0" ItemsSource="{Binding Leftovers.Projects}" ItemTemplate="{StaticResource ReportRow}" Focusable="False"
+                                          Visibility="{Binding HasProjects, Converter={StaticResource BoolToVisibility}}" />
+                            <ItemsControl Margin="0,8,0,0" ItemsSource="{Binding Leftovers.ScanFolders}" Focusable="False"
+                                          Visibility="{Binding HasScanFolders, Converter={StaticResource BoolToVisibility}}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Style="{StaticResource Small}"
+                                                       Text="{Binding StringFormat='Searched: {0}'}" />
+                                            <Button Grid.Column="1" Content="Remove" Style="{StaticResource RowLink}"
+                                                    Command="{Binding DataContext.RemoveFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    AutomationProperties.Name="{Binding StringFormat='Stop searching {0}'}"
+                                                    IsEnabled="{Binding DataContext.CanChooseFolders, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Margin="0,10,0,0" HorizontalAlignment="Left" Content="Add a folder…" Style="{StaticResource RowButton}"
+                                    Command="{Binding AddFolderCommand}" IsEnabled="{Binding CanChooseFolders}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Every fix that ran, and how it ended. -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Fixes you ran" Style="{StaticResource Heading}" />
+                        <ItemsControl Margin="0,10,0,-8" ItemsSource="{Binding Actions}" Focusable="False"
+                                      Visibility="{Binding HasActions, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Row}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="124" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding When}" Style="{StaticResource Muted}" />
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                <TextBlock Margin="0,1,0,0" Text="{Binding Message}" Style="{StaticResource Small}" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2" Margin="12,0,0,0" Text="{Binding Outcome}" FontSize="12" FontWeight="SemiBold">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource WatchBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Good}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Margin="0,6,0,0" Text="{Binding ActionsEmptyText}" Style="{StaticResource Muted}"
+                                   Visibility="{Binding HasActions, Converter={StaticResource HiddenWhenTrue}}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- A short line after a button press that could not do anything. -->
+                <TextBlock Margin="2,10,2,0" Text="{Binding Notice}" FontSize="12" Style="{StaticResource Muted}"
+                           Visibility="{Binding HasNotice, Converter={StaticResource BoolToVisibility}}" />
+
+                <Grid Margin="2,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center" Style="{StaticResource Small}" Text="{Binding FooterLine}" />
+                    <Button Grid.Column="1" Content="Refresh" Style="{StaticResource RowButton}" Command="{Binding RefreshCommand}"
+                            ToolTip="Read everything again, and measure the folders again" />
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+    </Border>
+</UserControl>

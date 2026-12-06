@@ -198,7 +198,7 @@ internal sealed record FlyoutState(
         };
 
         var detail = result.Mood == Mood.RootBound
-            ? "No single app is to blame. The report will list what can be cleaned up."
+            ? "No single app is to blame. The report lists what can be cleaned up."
             : "No single app stands out.";
         return new ProblemState($"{result.Mood}|", headline, detail, fix);
     }

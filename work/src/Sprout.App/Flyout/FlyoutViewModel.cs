@@ -202,7 +202,7 @@ internal sealed class FlyoutViewModel : ObservableObject
             return;
         }
 
-        ShowNotice("The report isn't built yet. It arrives in a later step.");
+        ShowNotice("The report can't be opened right now.");
     }
 
     private void OpenSettings()
