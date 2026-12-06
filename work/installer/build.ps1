@@ -53,6 +53,7 @@ function Find-InnoSetup {
 
 # Looked up first, so a missing tool is reported before the minutes of building.
 $iscc = Find-InnoSetup
+Write-Host "Inno Setup $((Get-Item $iscc).VersionInfo.ProductVersion) at $iscc"
 
 # --- 1. publish -----------------------------------------------------------------------------
 # The folder is this script's own output; start clean so no file of an older build ships.

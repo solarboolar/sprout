@@ -117,6 +117,22 @@ jobs:
       - name: Try it out (install, start, close, update, uninstall)
         run: ./installer/smoke-test.ps1 -Installer artifacts/Sprout-Setup.exe -Version '${{ steps.version.outputs.version }}'
 
+      # For reviewing a change to the installer: what a person sees. Never fails the build.
+      - name: Take pictures of the install (pull requests)
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        shell: powershell
+        run: ./installer/screenshots.ps1 -Installer artifacts/Sprout-Setup.exe -Output artifacts/pictures
+
+      - name: Keep the pictures
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: install-pictures
+          path: work/artifacts/pictures
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Keep the installer
         uses: actions/upload-artifact@v7
         with:

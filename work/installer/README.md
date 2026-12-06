@@ -8,6 +8,7 @@ the person signed in: no administrator rights, no .NET to install first, no term
 | `Sprout.iss` | The installer itself, an [Inno Setup](https://jrsoftware.org/isinfo.php) script. |
 | `build.ps1` | Publishes the app and packs it into `work/artifacts/Sprout-Setup.exe`. |
 | `smoke-test.ps1` | Tries the installer out for real. GitHub Actions only (see below). |
+| `screenshots.ps1` | Takes pictures of the install window and Sprout's first start, for reviewing pull requests. GitHub Actions only. |
 
 ## What installing does
 
