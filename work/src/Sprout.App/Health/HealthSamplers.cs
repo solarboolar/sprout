@@ -1,3 +1,5 @@
+using System.IO;
+using Sprout.Core.Apps;
 using Sprout.Core.Moods;
 using Sprout.Core.Sensors;
 using Sprout.Core.Settings;
@@ -63,11 +65,17 @@ internal sealed class SimulatedSampler : IHealthSampler
     private readonly FakeClock _clock;
     private readonly FakeSensors _sensors;
     private readonly ISnapshotSource _source;
+    private readonly AppId? _actOn;
     private IMoodEngine _engine;
     private Mood? _pending;
 
-    public SimulatedSampler(Mood mood)
+    /// <param name="actOn">
+    /// Development aid: the scenario's culprit becomes this program instead of a made-up
+    /// one, so a fix can be tried for real on a test program the developer started.
+    /// </param>
+    public SimulatedSampler(Mood mood, AppId? actOn = null)
     {
+        _actOn = actOn;
         _clock = new FakeClock(DateTimeOffset.Now);
         _sensors = new FakeSensors(_clock);
         _source = _sensors.ToSnapshotSource();
@@ -124,6 +132,13 @@ internal sealed class SimulatedSampler : IHealthSampler
     private void Rebuild(Mood mood)
     {
         Scenarios.Apply(_sensors, mood);
+        if (_actOn is { } target && _sensors.Apps.Count > 0)
+        {
+            // Every scenario lists its culprit first.
+            var name = Path.GetFileNameWithoutExtension(target.ExecutablePath);
+            _sensors.Apps = [_sensors.Apps[0] with { App = target, DisplayName = name }, .. _sensors.Apps.Skip(1)];
+        }
+
         _engine = new MoodEngine(_clock);
         for (var elapsed = TimeSpan.Zero; elapsed < FastForward; elapsed += FastForwardStep)
         {

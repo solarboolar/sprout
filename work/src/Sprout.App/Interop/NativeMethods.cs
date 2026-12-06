@@ -92,6 +92,10 @@ internal static partial class NativeMethods
     [LibraryImport("user32.dll")]
     internal static partial nint MonitorFromPoint(POINT point, uint flags);
 
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetCursorPos(out POINT point);
+
     [LibraryImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool GetMonitorInfo(nint monitor, ref MONITORINFO info);

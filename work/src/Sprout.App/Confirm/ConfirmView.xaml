@@ -1,0 +1,156 @@
+<UserControl x:Class="Sprout.App.Confirm.ConfirmView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:actions="clr-namespace:Sprout.Core.Actions;assembly=Sprout.Core"
+             Width="420"
+             FontFamily="Segoe UI" FontSize="13"
+             Foreground="{DynamicResource TextBrush}"
+             UseLayoutRounding="True" SnapsToDevicePixels="True"
+             TextOptions.TextFormattingMode="Display">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- First: the palette. ConfirmView.ApplyTheme swaps this one for Dark.xaml. -->
+                <ResourceDictionary Source="/Sprout;component/Themes/Light.xaml" />
+                <ResourceDictionary Source="/Sprout;component/Themes/Controls.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+            <Style x:Key="Muted" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+
+            <Style x:Key="SectionLabel" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Margin" Value="0,14,0,2" />
+            </Style>
+
+            <!-- The risk in words, tinted by risk. Words first: colour is only a second cue. -->
+            <Style x:Key="RiskChip" TargetType="Border">
+                <Setter Property="CornerRadius" Value="9" />
+                <Setter Property="Padding" Value="8,1,8,2" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+                <Setter Property="Background" Value="{DynamicResource TileThrivingBrush}" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Prompt.Risk}" Value="{x:Static actions:FixRisk.MayLoseUnsavedWork}">
+                        <Setter Property="Background" Value="{DynamicResource WatchTintBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Prompt.Risk}" Value="{x:Static actions:FixRisk.Destructive}">
+                        <Setter Property="Background" Value="{DynamicResource BadTintBrush}" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="RiskText" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{DynamicResource FineBrush}" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Prompt.Risk}" Value="{x:Static actions:FixRisk.MayLoseUnsavedWork}">
+                        <Setter Property="Foreground" Value="{DynamicResource WatchBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Prompt.Risk}" Value="{x:Static actions:FixRisk.Destructive}">
+                        <Setter Property="Foreground" Value="{DynamicResource BadBrush}" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Border x:Name="Root" Background="{DynamicResource WindowBrush}"
+            BorderBrush="{DynamicResource OutlineBrush}" BorderThickness="1" CornerRadius="8" Padding="20">
+        <StackPanel>
+            <TextBlock Text="{Binding Caption}" FontSize="12" Style="{StaticResource Muted}" />
+            <TextBlock x:Name="HeadingText" Margin="0,2,0,0" Text="{Binding Heading}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+
+            <!-- Asking: what will happen, to what, and what could be lost. -->
+            <StackPanel Visibility="{Binding IsAsking, Converter={StaticResource BoolToVisibility}}">
+                <Border Margin="0,8,0,0" Style="{StaticResource RiskChip}">
+                    <TextBlock Text="{Binding Prompt.RiskLabel}" Style="{StaticResource RiskText}" />
+                </Border>
+
+                <TextBlock Text="What happens" Style="{StaticResource SectionLabel}" />
+                <TextBlock Text="{Binding Prompt.WhatHappens}" TextWrapping="Wrap" />
+
+                <TextBlock Text="What could be lost" Style="{StaticResource SectionLabel}" />
+                <TextBlock Text="{Binding Prompt.CouldLose}" TextWrapping="Wrap" />
+
+                <!-- The exact command, selectable, with a Copy button. -->
+                <Border Margin="0,14,0,0" Padding="10,8" CornerRadius="8"
+                        Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource OutlineBrush}" BorderThickness="1"
+                        Visibility="{Binding Prompt.HasCommand, Converter={StaticResource BoolToVisibility}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Text="{Binding Prompt.Command, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
+                                 FontFamily="Consolas" FontSize="13" VerticalAlignment="Center"
+                                 Background="Transparent" BorderThickness="0" Padding="0"
+                                 Foreground="{DynamicResource TextBrush}" IsTabStop="False"
+                                 AutomationProperties.Name="Clean-up command" />
+                        <Button Grid.Column="1" Margin="10,0,0,0" MinWidth="64" VerticalAlignment="Center"
+                                Style="{StaticResource QuietButton}" Content="{Binding CopyLabel}" Command="{Binding CopyCommand}"
+                                AutomationProperties.Name="Copy the command" />
+                    </Grid>
+                </Border>
+
+                <!-- Which app, which port, how much. -->
+                <Border Margin="0,14,0,0" Padding="12,10,12,4" CornerRadius="8"
+                        Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource OutlineBrush}" BorderThickness="1"
+                        Visibility="{Binding Prompt.HasDetails, Converter={StaticResource BoolToVisibility}}">
+                    <ItemsControl ItemsSource="{Binding Prompt.Details}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="84" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Label}" Style="{StaticResource Muted}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </StackPanel>
+
+            <!-- Working: the fix is running. -->
+            <StackPanel Margin="0,14,0,0" Visibility="{Binding IsWorking, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{Binding WorkingText}" TextWrapping="Wrap" />
+                <ProgressBar Margin="0,10,0,2" Height="4" IsIndeterminate="{Binding IsWorking}" BorderThickness="0"
+                             Background="{DynamicResource TrackBrush}" Foreground="{DynamicResource AccentBrush}"
+                             IsTabStop="False" AutomationProperties.Name="{Binding WorkingText}" />
+            </StackPanel>
+
+            <!-- Finished: what really happened. -->
+            <TextBlock x:Name="OutcomeText" Margin="0,10,0,0" Text="{Binding Outcome.Message}" TextWrapping="Wrap"
+                       Visibility="{Binding IsFinished, Converter={StaticResource BoolToVisibility}}" />
+
+            <WrapPanel Margin="0,20,0,-6" HorizontalAlignment="Right">
+                <!-- The button that goes ahead. The code-behind gives it the warning look for a
+                     fix that can't be undone. Its text is a TextBlock so an underscore in an
+                     app's name is shown, not read as a keyboard shortcut. -->
+                <Button x:Name="GoAhead" Margin="6,0,0,6" MaxWidth="250" Style="{StaticResource PrimaryButton}"
+                        Command="{Binding ConfirmCommand}"
+                        Visibility="{Binding IsAsking, Converter={StaticResource BoolToVisibility}}"
+                        AutomationProperties.Name="{Binding Prompt.ConfirmLabel}">
+                    <TextBlock Text="{Binding Prompt.ConfirmLabel}" />
+                </Button>
+                <Button x:Name="FollowUp" Margin="6,0,0,6" MaxWidth="250" Style="{StaticResource QuietButton}"
+                        Command="{Binding FollowUpCommand}"
+                        Visibility="{Binding Outcome.HasFollowUp, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"
+                        AutomationProperties.Name="{Binding Outcome.FollowUpLabel}">
+                    <TextBlock Text="{Binding Outcome.FollowUpLabel}" TextTrimming="CharacterEllipsis" />
+                </Button>
+                <Button x:Name="Safe" Margin="6,0,0,6" MinWidth="76" Style="{StaticResource QuietButton}"
+                        Content="{Binding CancelLabel}" Command="{Binding CancelCommand}"
+                        Visibility="{Binding CancelVisible, Converter={StaticResource BoolToVisibility}}" />
+            </WrapPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

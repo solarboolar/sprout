@@ -10,7 +10,9 @@ namespace Sprout.App;
 /// Sprout.exe --simulate            fake sensors, moods picked from the tray menu
 /// Sprout.exe --simulate wilted     start in a mood: thriving wilted scorched drowsy rootbound
 /// Sprout.exe --simulate --stage bloom --open --keep-open
-/// Sprout.exe --snapshot folder     save a picture of the flyout for every mood, then exit
+/// Sprout.exe --snapshot folder     save pictures of the flyout and the confirm dialog, then exit
+/// Sprout.exe --simulate wilted --act-on C:\path\test.exe
+///                                  the culprit is that program, and its fixes really run on it
 /// </code>
 /// </summary>
 /// <param name="Simulate">Use fake sensors instead of this PC's.</param>
@@ -19,13 +21,19 @@ namespace Sprout.App;
 /// <param name="OpenFlyout">Open the flyout as soon as there is something to show.</param>
 /// <param name="KeepOpen">Simulate mode only: the flyout stays open when it loses focus.</param>
 /// <param name="SnapshotFolder">Save flyout pictures here and exit.</param>
+/// <param name="ActOn">
+/// Simulate mode only: the simulated culprit is this program, and confirmed fixes really act
+/// on it. Without it, simulate mode only pretends to carry fixes out. For trying the whole
+/// flow on a test program; the protected-process rules apply as always.
+/// </param>
 internal sealed record AppOptions(
     bool Simulate = false,
     Mood? Mood = null,
     GrowthStage? Stage = null,
     bool OpenFlyout = false,
     bool KeepOpen = false,
-    string? SnapshotFolder = null)
+    string? SnapshotFolder = null,
+    string? ActOn = null)
 {
     public static AppOptions Parse(IReadOnlyList<string> args)
     {
@@ -71,12 +79,21 @@ internal sealed record AppOptions(
 
                     break;
 
+                case "--act-on":
+                    if (!string.IsNullOrWhiteSpace(next) && !next.StartsWith("--", StringComparison.Ordinal))
+                    {
+                        options = options with { ActOn = next };
+                        i++;
+                    }
+
+                    break;
+
                 // Anything else is ignored: a tray app has nowhere useful to complain at startup.
             }
         }
 
-        // Keeping the flyout open is only for looking at simulated moods.
-        return options.Simulate ? options : options with { KeepOpen = false };
+        // Keeping the flyout open and naming a program to act on are only for simulate mode.
+        return options.Simulate ? options : options with { KeepOpen = false, ActOn = null };
     }
 
     public static bool TryParseMood(string? text, out Mood mood)
