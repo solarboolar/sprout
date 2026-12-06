@@ -83,6 +83,8 @@ Cloud sessions (Claude Project threads) run on Linux. They can build every proje
 (`EnableWindowsTargeting`) and run `Sprout.Core.Tests`, but cannot run Windows code
 (`Sprout.Windows`, `Sprout.App`, `Sprout.Probe`, `Sprout.Windows.Tests`). Never call
 Windows behaviour verified unless it ran on Windows; list what needs checking.
+Local threads and sessions run on the Windows dev PC and can run everything; when
+testing actions there, use safe test targets, never the user's real apps or files.
 
 ## Hard rules (never break these)
 

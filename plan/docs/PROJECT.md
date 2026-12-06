@@ -7,13 +7,48 @@ and `dotnet build` + `dotnet test` pass.
 | Phase | Where | What |
 |---|---|---|
 | 1. Foundation | done | Solution, projects, shared contract, contract tests |
-| 2. Parallel parts | **Claude Project** (cloud threads) | Six threads, below |
-| 3. App UI | **local** Code sessions on your PC | Tray, flyout, confirm flow, toasts, report, settings |
+| 2. Parallel parts | **Claude Project**: 4 cloud threads ☁️ + 2 local threads 🪟 | Six threads, below |
+| 3. App UI | **local** threads (or local Code sessions) on your PC | Tray, flyout, confirm flow, toasts, report, settings |
 | 4. Polish + release | **local** | Performance, packaging, REA release audit |
 
-Cloud threads run on Linux. They can build every project (thanks to
-`EnableWindowsTargeting`) and run `Sprout.Core.Tests`, but they **can't run Windows
-code**. Threads marked 🪟 must be checked on your PC before merging.
+- ☁️ **Cloud threads** run on Ubuntu Linux VMs. They can build every project (thanks
+  to `EnableWindowsTargeting`) and run `Sprout.Core.Tests`, but **can't run Windows
+  code**. The VMs have no .NET, so the project's environment needs the setup script below.
+- 🪟 **Local threads** run on your Windows PC through Remote Control, in a worktree of
+  `D:\Projects\Sprout`. They can run everything, including the app. They only run
+  while the PC is awake with Remote Control on.
+
+---
+
+## One-time setup
+
+### 1. Let the Project run threads on this PC (for 🪟 threads)
+
+In the Claude desktop app: **Settings → Code** (or **Claude Code**) → turn on
+**"Let your phone and claude.ai start sessions here"**, and add `D:\Projects\Sprout`
+to the folder list under it. Optionally turn on keeping the computer awake for
+Remote Control.
+
+### 2. Cloud environment setup script (for ☁️ threads)
+
+**Project settings → Environment** → choose or create an environment and paste this
+as its **Setup script**:
+
+```bash
+#!/bin/bash
+set -euo pipefail
+export DOTNET_CLI_TELEMETRY_OPTOUT=1
+if ! command -v dotnet >/dev/null 2>&1 || ! dotnet --list-sdks | grep -q '^10\.'; then
+  curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+  bash /tmp/dotnet-install.sh --channel 10.0 --install-dir /usr/share/dotnet
+  ln -sf /usr/share/dotnet/dotnet /usr/local/bin/dotnet
+fi
+dotnet --list-sdks
+```
+
+If the first thread reports that the download was blocked, add these to the
+environment's allowed hosts: `dot.net`, `dotnet.microsoft.com`,
+`builds.dotnet.microsoft.com`, `api.nuget.org`.
 
 ---
 
@@ -30,10 +65,11 @@ code**. Threads marked 🪟 must be checked on your PC before merging.
 - The existing files in work/src/Sprout.Core are the shared contract. Prefer adding
   new files. If you must change a contract file, keep it additive and say so
   clearly at the top of your PR.
-- Never claim Windows behaviour works when you couldn't run it. List what needs
-  checking on Windows in the PR.
-- If `dotnet` is missing, install the .NET 10 SDK with Microsoft's dotnet-install
-  script. If the network blocks the download, say which domains it needs.
+- Never claim Windows behaviour works when you couldn't run it. In the cloud, list
+  what needs checking on Windows in the PR. In a local thread on the Windows PC,
+  run it and report what you saw.
+- If `dotnet` is missing in the cloud, the environment's setup script didn't run:
+  say so instead of working around it.
 ```
 
 ### First message to the coordinator
@@ -41,12 +77,15 @@ code**. Threads marked 🪟 must be checked on your PC before merging.
 ```
 We're building Sprout, a Windows tray companion. Read CLAUDE.md and
 plan/docs/PROJECT.md. Phase 1 is done. Run Phase 2: start the six threads in
-"Threads", using each thread's prompt as written. When a PR comes back, check
-it against that thread's "Owns" and "Done when", and send it back if it edits
-files it doesn't own or breaks `dotnet test work/tests/Sprout.Core.Tests`.
-Merge Mood engine, History and MCP when they pass. Growth/art: show me the
-sprites before merging. Sensors and Actions are Windows-only: don't merge
-them until I confirm I checked them on my PC. Tell me when Phase 2 is done.
+"Threads", using each thread's prompt as written. Threads 1–4 run in the
+cloud. Threads 5 and 6 (Windows sensors, Windows actions) must run locally on
+my Windows PC in the folder D:\Projects\Sprout with Worktree on, because they
+need Windows to test. When a PR comes back, check it against that thread's
+"Owns" and "Done when", and send it back if it edits files it doesn't own or
+breaks `dotnet test work/tests/Sprout.Core.Tests`. Merge threads 1, 3 and 4
+when they pass. Thread 2: show me the sprites before merging. Threads 5 and 6:
+show me what they tested on Windows and wait for my OK before merging. Tell me
+when Phase 2 is done.
 ```
 
 ---
@@ -144,7 +183,7 @@ README in work/src/Sprout.Mcp/ showing how to register it with Claude Code.
 Done when: tests pass and the server answers a tools/list request over stdio.
 ```
 
-### Thread 5: Windows sensors 🪟 (needs a check on your PC)
+### Thread 5: Windows sensors 🪟 (local thread on your PC, Worktree on)
 
 **Owns:** `work/src/Sprout.Windows/Sensors/`, `work/src/Sprout.Windows/Sprout.Windows.csproj`,
 `work/src/Sprout.Probe/`, `work/tests/Sprout.Windows.Tests/Sensors/`
@@ -159,12 +198,14 @@ display names from version info.
 Update Sprout.Probe: real sensors by default, `--simulate <mood>` for the
 scenarios, print a live table every 5 s including the mood from MoodEngine if
 it exists (otherwise PlaceholderMoodEngine).
-You can't run Windows code in the cloud. Make it build, write the tests in
-work/tests/Sprout.Windows.Tests/Sensors/, and list in the PR exactly what I
-should check on Windows.
+You're running on the Windows PC: write tests in
+work/tests/Sprout.Windows.Tests/Sensors/, run them, run Sprout.Probe and
+compare its numbers with Task Manager. Put that comparison in the PR.
+Done when: build and all tests pass, Probe matches Task Manager closely, and
+Probe itself stays under 1% CPU.
 ```
 
-### Thread 6: Windows actions and protection 🪟 (needs a check on your PC)
+### Thread 6: Windows actions and protection 🪟 (local thread on your PC, Worktree on)
 
 **Owns:** `work/src/Sprout.Windows/Actions/`, `work/src/Sprout.Core/Actions/`
 (new files only, e.g. `ProtectedProcessPolicy.cs`), `work/tests/Sprout.Core.Tests/Actions/`,
@@ -184,16 +225,20 @@ Build Part 4's engine (plan/docs/PLAN.md); the confirm dialog comes later.
    Bin, stop a server by port, open energy saver settings, run a cleanup
    command. Re-check the protection policy before every action.
 If you need a NuGet package in Sprout.Windows.csproj, say so in the PR instead of
-editing it (thread 5 owns that file). You can't run Windows code in the cloud:
-make it build, write tests in work/tests/Sprout.Windows.Tests/Actions/, and list
-in the PR exactly what I should check on Windows.
+editing it (thread 5 owns that file). You're running on the Windows PC: write
+tests in work/tests/Sprout.Windows.Tests/Actions/ and try each action on safe
+targets only (Notepad with unsaved text, a dummy console app listening on a
+port, a few files you put in the Recycle Bin). Never act on the user's real
+apps or files. Confirm protected processes are refused. Report results in the PR.
+Done when: build and all tests pass and every action behaved as described.
 ```
 
 ---
 
-## Checking the 🪟 threads on your PC
+## If a 🪟 thread ran in the cloud by mistake
 
-When thread 5 or 6 opens a PR, open a **local** Claude Code session in
+Local threads need "One-time setup", step 1. If thread 5 or 6 ran in the cloud
+instead, its Windows code is untested. Open a **local** Claude Code session in
 `D:\Projects\Sprout` and paste:
 
 ```
@@ -210,9 +255,13 @@ Then tell the coordinator it passed.
 
 ## After Phase 2: Phase 3 (local)
 
-Once all six PRs are merged, pull `main` and use the local prompts in
-`plan/docs/PROMPTS.md` for the UI, one chat each: **Prompt 3** (tray + flyout),
+Once all six PRs are merged, ask the coordinator to run these as **local**
+threads one after another (they all edit Sprout.App, so not in parallel), or
+pull `main` and run them yourself in local Code sessions, one chat each.
+They're in `plan/docs/PROMPTS.md`: **Prompt 3** (tray + flyout),
 **Prompt 4** (only the confirm dialog and wiring Fix to `IAppActions`), **Prompt 5**
 (notifications), **Prompt 6** (only the report window), **Prompt 8** (settings and
 onboarding), then **Prompt 10** (performance + packaging). They need Windows to
 run, which is why they're local.
+
+Keep your own copy current with `git pull` in `D:\Projects\Sprout` after merges.
