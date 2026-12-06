@@ -15,6 +15,7 @@ internal sealed class SpriteImages
     private readonly SpriteLibrary _library;
     private readonly SpriteLibrary _builtIn;
     private readonly Dictionary<string, BitmapSource?> _bitmaps = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<(GrowthStage Stage, Mood Mood), BitmapSource?> _sprites = [];
     private string? _fingerprint;
 
     public SpriteImages(string builtInFolder, string? userFolder = null)
@@ -46,6 +47,7 @@ internal sealed class SpriteImages
         var first = _fingerprint is null;
         _fingerprint = fingerprint;
         _bitmaps.Clear();
+        _sprites.Clear();
         if (first)
         {
             return false;
@@ -56,8 +58,18 @@ internal sealed class SpriteImages
     }
 
     /// <summary>The character for this stage and mood, or null when no pack has one.</summary>
-    public BitmapSource? Sprite(GrowthStage stage, Mood mood) =>
-        Bitmap(_library.SpriteFile(stage, mood)) ?? Bitmap(_builtIn.SpriteFile(stage, mood));
+    public BitmapSource? Sprite(GrowthStage stage, Mood mood)
+    {
+        // Asked on every reading, so remember the answer: the library itself caches nothing
+        // and would read the pack's manifest from disk each time.
+        if (!_sprites.TryGetValue((stage, mood), out var sprite))
+        {
+            sprite = Bitmap(_library.SpriteFile(stage, mood)) ?? Bitmap(_builtIn.SpriteFile(stage, mood));
+            _sprites[(stage, mood)] = sprite;
+        }
+
+        return sprite;
+    }
 
     /// <summary>
     /// The tray icon for this mood, at the size the taskbar wants. The caller owns the icon

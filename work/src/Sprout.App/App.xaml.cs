@@ -1,7 +1,12 @@
+using System.Diagnostics;
 using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
 using Sprout.App.Dev;
 using Sprout.App.Flyout;
 using Sprout.App.Health;
+using Sprout.App.Interop;
 using Sprout.App.Plant;
 using Sprout.App.Settings;
 using Sprout.App.Sprites;
@@ -20,6 +25,7 @@ namespace Sprout.App;
 public partial class App : Application
 {
     private static readonly TimeSpan ArtCheckInterval = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan TrimDelay = TimeSpan.FromSeconds(20);
 
     private SingleInstance? _instance;
     private SpriteImages? _sprites;
@@ -29,12 +35,21 @@ public partial class App : Application
     private HealthMonitor? _monitor;
     private GlobalHotkey? _hotkey;
     private SimulatedSampler? _simulated;
+    private HealthUpdate? _latest;
+    private string _plantName = string.Empty;
+    private DispatcherTimer? _trimTimer;
     private long _artCheckedAt;
     private bool _openWhenReady;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        // One small flyout doesn't need the graphics card. Drawing it in software keeps the
+        // graphics driver out of the process, which is most of what WPF would otherwise load.
+        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
+
+        AppLog.Enabled = true;
         DispatcherUnhandledException += (_, args) =>
         {
             // A tray companion should survive its own bugs: note it and carry on.
@@ -70,6 +85,7 @@ public partial class App : Application
             AppLog.Write("Sprite pack: " + problem);
         }
 
+        _plantName = settings.PlantName;
         var nudges = new NudgePause(SystemClock.Instance);
         _viewModel = new FlyoutViewModel(settings.PlantName, _sprites.Sprite) { IsSimulated = simulate };
         _tray = new TrayController(_sprites, nudges, settings.PlantName, simulate);
@@ -81,7 +97,9 @@ public partial class App : Application
 
         _monitor = CreateMonitor(options, settings, simulate);
         _monitor.Updated += update => Dispatcher.BeginInvoke(() => OnHealth(update));
+        _flyout.Opening += OnFlyoutOpening;
         _flyout.OpenChanged += open => _monitor.SetFlyoutOpen(open);
+        _flyout.OpenChanged += open => TrimMemorySoon(cancel: open);
 
         _tray.ToggleRequested += () => _flyout.Toggle();
         _tray.OpenRequested += OpenFlyout;
@@ -102,6 +120,7 @@ public partial class App : Application
 
         _openWhenReady = options.OpenFlyout;
         _monitor.Start();
+        TrimMemorySoon(cancel: false);
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -161,39 +180,71 @@ public partial class App : Application
             : $"{gesture} is used by another app");
     }
 
-    private void OpenFlyout()
+    /// <summary>
+    /// Starting up and drawing the flyout touch far more memory than sitting in the tray
+    /// needs. A little while after either, hand the unused part back to Windows.
+    /// </summary>
+    private void TrimMemorySoon(bool cancel)
     {
-        if (_flyout is null || _viewModel is null || _sprites is null)
+        _trimTimer ??= new DispatcherTimer(TrimDelay, DispatcherPriority.Background, (_, _) =>
+        {
+            _trimTimer!.Stop();
+            if (_flyout?.IsVisible != true)
+            {
+                using var process = Process.GetCurrentProcess();
+                NativeMethods.SetProcessWorkingSetSize(process.Handle, -1, -1);
+            }
+        }, Dispatcher);
+
+        _trimTimer.Stop();
+        if (!cancel)
+        {
+            _trimTimer.Start();
+        }
+    }
+
+    private void OpenFlyout() => _flyout?.Open();
+
+    /// <summary>Just before the flyout shows: bring it up to date.</summary>
+    private void OnFlyoutOpening()
+    {
+        if (_viewModel is null || _sprites is null)
         {
             return;
         }
 
         // Opening is a good moment to notice swapped art.
-        if (_sprites.RefreshIfChanged())
-        {
-            _viewModel.ReloadSprite();
-            _tray?.Show(_viewModel.State.Mood, _viewModel.State.Tooltip);
-        }
-
+        _sprites.RefreshIfChanged();
         _artCheckedAt = Environment.TickCount64;
-        _flyout.Open();
+
+        if (_latest is { } latest)
+        {
+            _viewModel.Apply(latest);
+            _tray?.Show(latest.Result.Mood, _viewModel.State.Tooltip);
+        }
     }
 
     private void OnHealth(HealthUpdate update)
     {
-        if (_viewModel is null || _tray is null || _sprites is null)
+        if (_viewModel is null || _tray is null || _sprites is null || _flyout is null)
         {
             return;
         }
 
+        _latest = update;
         if (Environment.TickCount64 - _artCheckedAt >= ArtCheckInterval.TotalMilliseconds)
         {
             _artCheckedAt = Environment.TickCount64;
             _sprites.RefreshIfChanged();
         }
 
-        _viewModel.Apply(update);
-        _tray.Show(update.Result.Mood, _viewModel.State.Tooltip);
+        // The flyout only needs feeding while someone can see it. The tray always does.
+        if (_flyout.IsVisible)
+        {
+            _viewModel.Apply(update);
+        }
+
+        _tray.Show(update.Result.Mood, FlyoutState.From(update, _plantName).Tooltip);
 
         if (_openWhenReady)
         {

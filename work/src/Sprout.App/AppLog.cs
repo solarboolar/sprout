@@ -15,8 +15,19 @@ internal static class AppLog
 
     public static string File => Path.Combine(SproutPaths.DataDirectory, "sprout.log");
 
+    /// <summary>
+    /// Off until the app itself starts, so tests that use the app's classes never write
+    /// into the real data folder.
+    /// </summary>
+    public static bool Enabled { get; set; }
+
     public static void Write(string message, Exception? exception = null)
     {
+        if (!Enabled)
+        {
+            return;
+        }
+
         try
         {
             lock (Gate)

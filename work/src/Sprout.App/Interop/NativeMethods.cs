@@ -122,6 +122,11 @@ internal static partial class NativeMethods
     [LibraryImport("shell32.dll")]
     internal static partial int Shell_NotifyIconGetRect(in NOTIFYICONIDENTIFIER identifier, out RECT iconLocation);
 
+    /// <summary>With -1 and -1: lets Windows take back the pages this process isn't using.</summary>
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool SetProcessWorkingSetSize(nint process, nint minimum, nint maximum);
+
     [LibraryImport("dwmapi.dll")]
     internal static partial int DwmSetWindowAttribute(nint hWnd, int attribute, in int value, int size);
 }
