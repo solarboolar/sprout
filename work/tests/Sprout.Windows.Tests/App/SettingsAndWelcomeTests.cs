@@ -423,6 +423,21 @@ public sealed class SettingsAndWelcomeTests : IDisposable
         Assert.Equal(StartupState.Off, pretend.Read());
     }
 
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    public void Only_an_installed_sprout_tells_windows_to_start_it(bool simulate, bool devBuild, bool tellsWindows)
+    {
+        // A development build that wrote the entry would be started at sign-in in place of
+        // the installed Sprout, and the installed one would only hand over to it.
+        var startup = Sprout.App.App.CreateStartup(simulate, devBuild);
+
+        Assert.Equal(tellsWindows, startup is WindowsStartupRegistration);
+        Assert.Equal(!tellsWindows, startup is PretendStartup);
+    }
+
     // ---- following a change while running -------------------------------------------------
 
     [Fact]

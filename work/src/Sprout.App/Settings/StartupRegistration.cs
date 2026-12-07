@@ -146,8 +146,9 @@ internal sealed class WindowsStartupRegistration : IStartupRegistration
 }
 
 /// <summary>
-/// Simulate mode: the choice is saved in the settings file like any other, but Windows is
-/// not told, so trying things out never adds a development build to the PC's startup.
+/// Simulate mode and development builds: the choice is saved in the settings file like any
+/// other, but Windows is not told, so trying things out never makes a build from the source
+/// folder the program Windows starts at sign-in.
 /// </summary>
 internal sealed class PretendStartup : IStartupRegistration
 {

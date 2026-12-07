@@ -21,6 +21,12 @@ It does not decide whether Sprout starts with Windows. Sprout's own welcome asks
 the first run and Settings can change it later, so there is one switch and it lives in the
 app. The uninstaller takes that startup entry away again.
 
+It does make sure the installed Sprout is the one in charge. If another Sprout is running
+(an older copy, or one started from another folder), the installer asks it to quit, because
+the installed one would otherwise only hand over to it. And if a startup entry for Sprout
+already exists, it is pointed at the installed program. A build made while developing never
+writes that entry in the first place.
+
 What Sprout saves (settings, history, the plant) lives in `%LocalAppData%\Sprout`, a
 different folder. Updating never touches it. Uninstalling asks before deleting it, and the
 answer defaults to keeping it.
@@ -83,6 +89,10 @@ away afterwards. It installs silently, then checks that:
 - installing over a running Sprout closes it first and keeps the settings;
 - uninstalling a running Sprout removes the program, the shortcuts, the Installed apps
   entry and the startup entry, and keeps what Sprout saved.
+- installing while a Sprout from another folder is running closes that one and points the
+  startup entry at the installed Sprout;
+- starting the installed Sprout while another copy is running repairs the startup entry
+  even though it hands over to that copy.
 
 It refuses to run anywhere else: it writes Sprout's settings file, so on a PC where Sprout
 is in use it would overwrite real settings.

@@ -19,25 +19,29 @@ internal sealed class SettingsController
     private readonly Func<ImageSource?> _icon;
     private readonly IStartupRegistration _startup;
     private readonly bool _simulated;
+    private readonly bool _devBuild;
     private readonly bool _showDeveloper;
     private SettingsWindow? _window;
     private SettingsViewModel? _viewModel;
 
     /// <param name="path">The settings file; normally Sprout's settings.json.</param>
     /// <param name="startup">Asked what Windows has on record when the window opens. Changing it is the app's job.</param>
+    /// <param name="devBuild">A development build: "start with Windows" is saved but Windows isn't told.</param>
     public SettingsController(
         string? path,
         Func<bool> wantsDark,
         IStartupRegistration startup,
         bool simulated,
         bool showDeveloper,
-        Func<ImageSource?>? icon = null)
+        Func<ImageSource?>? icon = null,
+        bool devBuild = false)
     {
         _path = path ?? SproutPaths.SettingsFile;
         _wantsDark = wantsDark;
         _startup = startup;
         _simulated = simulated;
         _showDeveloper = showDeveloper;
+        _devBuild = devBuild;
         _icon = icon ?? (() => null);
     }
 
@@ -72,6 +76,7 @@ internal sealed class SettingsController
         var viewModel = new SettingsViewModel(SettingsStore.Load(_path), Save, new SettingsEnvironment
         {
             IsSimulated = _simulated,
+            IsDevBuild = _devBuild,
             ShowDeveloper = _showDeveloper,
             SettingsPath = _path,
             PickProgram = PickProgram,
