@@ -69,6 +69,12 @@ OutputBaseFilename=Sprout-Setup
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[Messages]
+; The only page before installing is the one with the desktop-shortcut box, so its button
+; installs (see CurPageChanged below) and its text says so.
+SelectTasksDesc=Sprout is ready to install.
+SelectTasksLabel2=Sprout will be installed for you alone, with a shortcut in the Start menu. Click Install to continue.
+
 [Tasks]
 Name: "desktopicon"; Description: "Put a shortcut on the &desktop"
 
@@ -101,6 +107,14 @@ begin
   Exe := ExpandConstant('{app}\Sprout.exe');
   if FileExists(Exe) then
     Exec(Exe, '--quit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+{ With the "ready to install" page switched off, the page with the desktop-shortcut box is
+  the last one before installing. Its button says what it does. }
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID = wpSelectTasks then
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
 end;
 
 { Updating: the Sprout already installed is closed before its files are replaced. }

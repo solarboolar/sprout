@@ -37,9 +37,6 @@ $Output = (Resolve-Path $Output).Path
 $publish = Join-Path $Output 'publish'
 
 function Find-InnoSetup {
-    $onPath = Get-Command 'ISCC.exe' -ErrorAction SilentlyContinue
-    if ($onPath) { return $onPath.Source }
-
     $folders = @(${env:ProgramFiles(x86)}, $env:ProgramFiles, (Join-Path $env:LOCALAPPDATA 'Programs')) | Where-Object { $_ }
     foreach ($folder in $folders) {
         foreach ($name in 'Inno Setup 7', 'Inno Setup 6') {
@@ -47,6 +44,9 @@ function Find-InnoSetup {
             if (Test-Path $candidate) { return $candidate }
         }
     }
+
+    $onPath = Get-Command 'ISCC.exe' -ErrorAction SilentlyContinue
+    if ($onPath) { return $onPath.Source }
 
     throw 'Inno Setup was not found. Install it (free) from https://jrsoftware.org/isinfo.php or with: winget install JRSoftware.InnoSetup'
 }

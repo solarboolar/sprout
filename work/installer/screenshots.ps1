@@ -112,11 +112,28 @@ try {
     $setup = Wait-Until { Find-Window 'Setup - Sprout' } 90
     if (-not $setup) { throw 'The installer window did not appear.' }
     Start-Sleep -Seconds 2
-    Save-Picture '1-installer' $setup
 
-    Press-Button $setup 'Install'
-    $done = Wait-Until { $w = Find-Window 'Setup - Sprout'; if ($w -and (Find-Button $w 'Finish')) { $w } } 180
-    if (-not $done) { throw 'The installer did not reach its last page.' }
+    # Click through whatever pages come before the last one, taking a picture of each.
+    $page = 1
+    $done = $null
+    while ($page -le 6 -and -not $done) {
+        Save-Picture "1-installer-page-$page" $setup
+        $forward = @('Install', 'Next') | Where-Object { Find-Button $setup $_ } | Select-Object -First 1
+        if (-not $forward) { throw "Page $page of the installer has no Install or Next button." }
+        Write-Host "   page ${page}: pressing $forward"
+        Press-Button $setup $forward
+        Start-Sleep -Seconds 3
+
+        # Now either another page is showing (it has a button to go on), or the files are
+        # being copied (no such button until the last page, which has Finish).
+        $another = @('Install', 'Next') | Where-Object { Find-Button $setup $_ } | Select-Object -First 1
+        if (-not $another) {
+            $done = Wait-Until { $w = Find-Window 'Setup - Sprout'; if ($w -and (Find-Button $w 'Finish')) { $w } } 180
+            if (-not $done) { throw 'The installer did not reach its last page.' }
+        }
+        $page++
+    }
+    if (-not $done) { throw 'The installer never offered an Install button.' }
     Start-Sleep -Seconds 1
     Save-Picture '2-installer-finished' $done
 
