@@ -31,6 +31,8 @@ $desktopLink = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Spr
 $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{B948B9AE-D195-49A7-8C9E-6328360F9707}_is1'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $logDir = Join-Path ([System.IO.Path]::GetTempPath()) 'sprout-installer-test'
+$copyDir = Join-Path $logDir 'another-folder'
+$copyExe = Join-Path $copyDir 'Sprout.exe'
 $silent = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
 
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
@@ -100,6 +102,11 @@ try {
     Check ($null -eq (Get-RunCommand)) 'installing alone does not make it start with Windows'
     Check ((Get-SproutProcesses).Count -eq 0) 'a silent install starts nothing'
 
+    # A second copy of the program in another folder, for the take-over steps further down:
+    # it stands in for an older Sprout that was never installed.
+    if (Test-Path $copyDir) { Remove-Item $copyDir -Recurse -Force }
+    Copy-Item -Path $installDir -Destination $copyDir -Recurse
+
     # ----------------------------------------------------------------------------------------
     Step 'Start (as someone who chose "start with Windows" in the welcome)'
     New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
@@ -146,6 +153,33 @@ try {
     Check (-not (Test-Path $uninstallKey)) 'it is no longer listed in Installed apps'
     Check ($null -eq (Get-RunCommand)) 'it no longer starts with Windows'
     Check (Test-Path $settingsFile) 'what Sprout saved was kept (a silent uninstall never deletes it)'
+
+    # ----------------------------------------------------------------------------------------
+    Step 'First install while a Sprout from another folder is running'
+    $other = Start-Process -FilePath $copyExe -PassThru
+    Check (Wait-Until { (Get-RunCommand) -eq "`"$copyExe`"" } 40) 'that other Sprout is what Windows would start (the situation to recover from)'
+    $code = Invoke-AndWait $Installer ($silent + "/LOG=$logDir\takeover.log")
+    Check ($code -eq 0) "the installer finished without an error (exit code $code)"
+    Check ($other.WaitForExit(5000)) 'the installer closed the Sprout from the other folder'
+    Check ((Get-RunCommand) -eq "`"$exe`"") 'and Windows now starts the installed Sprout'
+
+    # ----------------------------------------------------------------------------------------
+    Step 'Starting the installed Sprout while another copy holds the stage'
+    $other = Start-Process -FilePath $copyExe -PassThru
+    Check (Wait-Until { (Get-RunCommand) -eq "`"$copyExe`"" } 40) 'the other Sprout runs and took the startup entry back'
+    $second = Start-Process -FilePath $exe -PassThru
+    Check ($second.WaitForExit(20000)) 'the installed Sprout hands over to the one that is running'
+    Check (-not $other.HasExited) 'which keeps running'
+    Check ((Get-RunCommand) -eq "`"$exe`"") 'but Windows will start the installed Sprout from now on'
+    $code = Invoke-AndWait $exe @('--quit') 30
+    Check ($code -eq 0 -and $other.WaitForExit(5000)) 'and the other copy closes when asked'
+
+    # ----------------------------------------------------------------------------------------
+    Step 'Uninstall again'
+    $code = Invoke-AndWait $uninstaller ($silent + "/LOG=$logDir\uninstall-2.log")
+    Check ($code -eq 0) "the uninstaller finished without an error (exit code $code)"
+    Check (Wait-Until { -not (Test-Path $installDir) } 60) 'the program folder is gone'
+    Check ($null -eq (Get-RunCommand)) 'it no longer starts with Windows'
 }
 catch {
     Write-Host "   FAIL  $($_.Exception.Message)"

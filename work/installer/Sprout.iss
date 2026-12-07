@@ -7,8 +7,10 @@
 ;   - adds Sprout to "Installed apps", with an uninstaller
 ;   - closes a running Sprout first when it updates or removes it
 ;
-; "Start with Windows" is not set here. Sprout's own welcome asks that on the first run,
-; and its settings can change it later, so there is one switch and it lives in the app.
+; "Start with Windows" is not switched on here. Sprout's own welcome asks that on the first
+; run, and its settings can change it later, so there is one switch and it lives in the app.
+; What the installer does do: when the user already has Sprout starting with Windows, it
+; makes that entry start the Sprout it just installed, wherever the old one lived.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -99,7 +101,8 @@ const
   RunValue = 'Sprout';
 
 { Asks the Sprout that is running to quit, the same as Quit in its tray menu, and waits
-  until it has gone (Sprout.exe --quit gives up after about ten seconds). }
+  until it has gone (Sprout.exe --quit gives up after about ten seconds). It reaches every
+  Sprout this user has running, also one started from another folder. }
 procedure AskSproutToQuit();
 var
   Exe: String;
@@ -123,6 +126,31 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   AskSproutToQuit();
   Result := '';
+end;
+
+{ "Start with Windows" is an entry that names a program. If the user has one for Sprout, it
+  should start the Sprout just installed: an entry left by an older copy in another folder
+  would start that copy, or nothing at all. Nothing is added when there is no entry. }
+procedure AdoptStartupEntry();
+var
+  Command, Wanted: String;
+begin
+  Wanted := '"' + ExpandConstant('{app}\Sprout.exe') + '"';
+  if RegQueryStringValue(HKEY_CURRENT_USER, RunKey, RunValue, Command) and
+     (CompareText(Command, Wanted) <> 0) then
+    RegWriteStringValue(HKEY_CURRENT_USER, RunKey, RunValue, Wanted);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+  begin
+    { On a first install there was no installed Sprout to ask before the files were copied,
+      yet a Sprout from another folder may be running. While it runs, the one just installed
+      would only hand over to it. Now that Sprout.exe is here, it can be asked to leave. }
+    AskSproutToQuit();
+    AdoptStartupEntry();
+  end;
 end;
 
 function InitializeUninstall(): Boolean;
