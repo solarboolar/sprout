@@ -130,7 +130,8 @@ testing actions there, use safe test targets, never the user's real apps or file
   threads: the Windows job is how your Windows tests get run.
 - **Releases** (`.github/workflows/release.yml`): a version tag builds
   `Sprout-Setup.exe`, tries it on a clean Windows runner and attaches it to a GitHub
-  Release. Details in `work/installer/README.md`. Never tag or release without the owner's OK.
+  Release. Only one release is kept: publishing a new one removes the older releases and
+  their tags. Details in `work/installer/README.md`. Never tag or release without the owner's OK.
 - Small commits, one feature at a time, with clear messages.
 
 ## Using REA

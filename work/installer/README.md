@@ -52,7 +52,7 @@ On Windows, with the .NET 10 SDK and Inno Setup 6.3 or newer installed
 (`winget install JRSoftware.InnoSetup`):
 
 ```powershell
-./work/installer/build.ps1 -Version 0.1.0
+./work/installer/build.ps1 -Version 1.1.0
 ```
 
 The installer and its SHA-256 checksum land in `work/artifacts/`, which git ignores.
@@ -64,14 +64,22 @@ every published installer comes from a tested commit on a clean machine.
 
 Either:
 
-- push a version tag: `git tag v0.1.0` then `git push origin v0.1.0`, or
-- on GitHub: **Actions → Installer → Run workflow**, type the version (`0.1.0`) and run it
+- push a version tag: `git tag v1.1.0` then `git push origin v1.1.0`, or
+- on GitHub: **Actions → Installer → Run workflow**, type the version (`1.1.0`) and run it
   on `main`.
 
 The workflow then runs every test, builds the installer, tries it out (below) and publishes
 a GitHub Release named after the version with `Sprout-Setup.exe` attached. The top README
-sends people to the Releases page, where the newest release is listed first. A version with
-a suffix, such as `0.2.0-beta.1`, is published as a pre-release and does not become "latest".
+links straight to the newest installer (`releases/latest/download/Sprout-Setup.exe`), so the
+file must keep that name.
+
+**Only one release is kept.** Once the new release is up with its installer, the workflow
+removes the older releases and their tags, so the Releases page only ever offers the current
+Sprout. The history stays in git and in the merged pull requests. A version with a suffix,
+such as `1.2.0-beta.1`, is published as a pre-release: it does not become "latest" and
+removes nothing, and the next full release clears it away with the rest. The same clean-up
+can be run on its own: **Actions → Tidy releases → Run workflow** keeps the newest release
+and removes the others (`.github/workflows/tidy-releases.yml`).
 
 Running the workflow with no version only builds and tries the installer, and keeps it on
 the run's page for 14 days. Pull requests that change the installer do the same.

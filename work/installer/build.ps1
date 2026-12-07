@@ -12,11 +12,11 @@
   or: winget install JRSoftware.InnoSetup). Runs on Windows.
 
 .EXAMPLE
-  ./build.ps1 -Version 0.1.0
+  ./build.ps1 -Version 1.1.0
 #>
 [CmdletBinding()]
 param(
-    # The version people will see, such as 0.1.0 or 0.2.0-beta.1.
+    # The version people will see, such as 1.1.0 or 1.2.0-beta.1.
     [string]$Version = '0.0.0',
 
     # Where the installer goes. Default: work/artifacts (ignored by git).
@@ -26,7 +26,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if ($Version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') {
-    throw "'$Version' is not a version like 0.1.0 or 0.2.0-beta.1."
+    throw "'$Version' is not a version like 1.1.0 or 1.2.0-beta.1."
 }
 
 $numericVersion = ($Version -split '-')[0]
