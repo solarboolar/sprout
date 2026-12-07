@@ -149,8 +149,9 @@ bloom over about a month. It never dies, never shrinks and never guilt-trips you
 
 ## Download and install
 
-1. Open the **[Releases page](https://github.com/solarboolar/sprout/releases)** and
-   download `Sprout-Setup.exe` from the newest release.
+1. Download **[Sprout-Setup.exe](https://github.com/solarboolar/sprout/releases/latest/download/Sprout-Setup.exe)**.
+   That link always gives the newest version; older ones are on the
+   [Releases page](https://github.com/solarboolar/sprout/releases).
 2. Double-click it and choose **Install**.
 3. Sprout starts and sits in the system tray, next to the clock. On its first run it
    asks whether it should start with Windows.
@@ -168,9 +169,8 @@ the desktop. It needs Windows 10 (version 2004 or newer) or Windows 11, 64-bit.
 - **Uninstalling:** Windows Settings → Apps → Installed apps → Sprout → Uninstall. It
   asks whether to also delete what Sprout saved; choosing No keeps it for next time.
 
-If the Releases page is still empty, the first release hasn't been published yet.
-Until then you can [build it yourself](#build-it-yourself). How the installer is built
-and released: [`work/installer/`](work/installer/README.md).
+Prefer to build it yourself? See [Build it yourself](#build-it-yourself). How the
+installer is built and released: [`work/installer/`](work/installer/README.md).
 
 ## Where it stands
 
