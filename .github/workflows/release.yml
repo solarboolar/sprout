@@ -149,7 +149,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write # create the release (and, when run by hand, its tag), remove the older ones
+      contents: write # create the release (and, when run by hand, its tag)
       actions: read # fetch the installer built above
     env:
       GH_TOKEN: ${{ github.token }}
@@ -186,24 +186,15 @@ jobs:
             --generate-notes \
             "${flags[@]}"
 
-      # One release at a time: once the new one is up with its installer, the older releases
-      # and their tags go, so the Releases page only ever offers the current Sprout.
-      # A pre-release is an extra for trying things out, so it removes nothing.
-      - name: Remove the older releases
-        if: needs.installer.outputs.release == 'true'
-        run: |
-          case "$VERSION" in
-            *-*) echo "v$VERSION is a pre-release, so the older releases stay."; exit 0 ;;
-          esac
-
-          if ! gh release view "v$VERSION" --json assets --jq '.assets[].name' | grep -qx 'Sprout-Setup.exe'; then
-            echo "::error::v$VERSION has no Sprout-Setup.exe attached, so nothing was removed."
-            exit 1
-          fi
-
-          gh release list --limit 100 --json tagName --jq '.[].tagName' | while read -r tag; do
-            if [ -n "$tag" ] && [ "$tag" != "v$VERSION" ]; then
-              echo "Removing $tag"
-              gh release delete "$tag" --cleanup-tag --yes
-            fi
-          done
+  # One release at a time: once the new one is up with its installer, the older releases
+  # and their tags go, so the Releases page only ever offers the current Sprout.
+  # A pre-release is an extra for trying things out, so it removes nothing.
+  tidy:
+    name: Remove the older releases
+    needs: [installer, release]
+    if: needs.installer.outputs.release == 'true' && !contains(needs.installer.outputs.version, '-')
+    permissions:
+      contents: write # delete the older releases and their tags
+    uses: ./.github/workflows/tidy-releases.yml
+    with:
+      keep: v${{ needs.installer.outputs.version }}

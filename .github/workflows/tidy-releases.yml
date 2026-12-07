@@ -1,0 +1,62 @@
+name: Tidy releases
+
+# Sprout keeps one release at a time. This removes every release except one, together with
+# the tags of the removed ones. The history stays in git and in the merged pull requests.
+#
+# - The Installer workflow calls it after publishing a full release, keeping that release.
+# - Run by hand from the Actions tab ("Run workflow", on main): keeps the newest release.
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      keep:
+        description: "Tag of the release to keep, such as v1.1.0. Empty keeps the newest release."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  tidy:
+    name: Keep one release
+    # By hand, only from the default branch, so the steps that run are the reviewed ones.
+    if: github.event_name != 'workflow_dispatch' || github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # delete releases and their tags, tidy the notes of the one that stays
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      KEEP: ${{ inputs.keep }}
+    steps:
+      # No checkout: this job runs nothing from the repository.
+      - name: Remove every release but one
+        run: |
+          keep="$KEEP"
+          if [ -z "$keep" ]; then
+            keep=$(gh api "repos/$GH_REPO/releases/latest" --jq '.tag_name')
+          fi
+          echo "Keeping $keep"
+
+          # Never leave the Releases page without a working download.
+          if ! gh release view "$keep" --json assets --jq '.assets[].name' | grep -qx 'Sprout-Setup.exe'; then
+            echo "::error::$keep has no Sprout-Setup.exe attached, so nothing was removed."
+            exit 1
+          fi
+
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | while read -r tag; do
+            if [ -n "$tag" ] && [ "$tag" != "$keep" ]; then
+              echo "Removing $tag"
+              gh release delete "$tag" --cleanup-tag --yes
+            fi
+          done
+
+          # The generated "Full Changelog" line compares with a tag that is gone now.
+          gh release view "$keep" --json body --jq '.body' > notes.md
+          if grep -q '^\*\*Full Changelog\*\*: ' notes.md; then
+            sed -i '/^\*\*Full Changelog\*\*: /d' notes.md
+            gh release edit "$keep" --notes-file notes.md
+          fi
