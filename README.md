@@ -149,14 +149,28 @@ bloom over about a month. It never dies, never shrinks and never guilt-trips you
 
 ## Download and install
 
-Sprout comes as one installer, `Sprout-Setup.exe`, on the
-**[Releases page](https://github.com/solarboolar/sprout/releases)**. Download it,
-double-click it and choose Install. No .NET to install, no terminal and no
-administrator rights. It needs Windows 10 (version 2004 or newer) or Windows 11,
-64-bit.
+1. Open the **[Releases page](https://github.com/solarboolar/sprout/releases)** and
+   download `Sprout-Setup.exe` from the newest release.
+2. Double-click it and choose **Install**.
+3. Sprout starts and sits in the system tray, next to the clock. On its first run it
+   asks whether it should start with Windows.
+
+That's all: no .NET to install, no terminal and no administrator rights. Sprout is
+installed for you alone, with a Start menu shortcut and, unless you untick it, one on
+the desktop. It needs Windows 10 (version 2004 or newer) or Windows 11, 64-bit.
+
+- **"Windows protected your PC"?** The installer isn't code-signed yet, so Windows
+  SmartScreen may warn about it. Choose **More info**, then **Run anyway**.
+- **Can't see the icon?** Windows tucks new tray icons behind the **^** arrow next to
+  the clock. Drag Sprout out of there to keep it in view.
+- **Updating:** download the newer `Sprout-Setup.exe` and run it. It closes the
+  running Sprout, replaces it and keeps your settings, history and plant.
+- **Uninstalling:** Windows Settings → Apps → Installed apps → Sprout → Uninstall. It
+  asks whether to also delete what Sprout saved; choosing No keeps it for next time.
 
 If the Releases page is still empty, the first release hasn't been published yet.
-Until then you can [build it yourself](#build-it-yourself).
+Until then you can [build it yourself](#build-it-yourself). How the installer is built
+and released: [`work/installer/`](work/installer/README.md).
 
 ## Where it stands
 

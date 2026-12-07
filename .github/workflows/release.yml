@@ -1,0 +1,187 @@
+name: Installer
+
+# Builds Sprout-Setup.exe, the one file people download to install Sprout, and tries it out
+# on a clean Windows machine: install, start, close, update, uninstall.
+#
+# - A version tag is pushed (v0.1.0): build, try, then publish a GitHub Release with the file.
+# - Run by hand from the Actions tab ("Run workflow"):
+#     with a version (0.1.0): the same as pushing that tag, from main
+#     with no version:        build and try only; the installer is kept on the run for 14 days
+# - A pull request that changes the installer or how the app is built: build and try only.
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "work/installer/**"
+      - "work/assets/app/**"
+      - "work/src/**/*.csproj"
+      - "work/src/Sprout.App/App.xaml.cs"
+      - "work/src/Sprout.App/QuitRequest.cs"
+      - "work/src/Sprout.App/SingleInstance.cs"
+      - "work/Directory.Build.props"
+      - "work/global.json"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, such as 0.1.0. Leave empty to only build and try the installer."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installer-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  INNO_SETUP_VERSION: "6.7.1"
+
+jobs:
+  installer:
+    name: Build and try the installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: work
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Work out the version
+        id: version
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = ''
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+              $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          }
+          elseif ($env:REQUESTED_VERSION) {
+              $version = $env:REQUESTED_VERSION.Trim() -replace '^v', ''
+          }
+
+          $release = $version -ne ''
+          if (-not $release) { $version = '0.0.0' }
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') {
+              throw "'$version' is not a version like 0.1.0 or 0.2.0-beta.1."
+          }
+
+          if ($release -and $env:GITHUB_REF_TYPE -ne 'tag') {
+              if ($env:GITHUB_REF_NAME -ne $env:DEFAULT_BRANCH) {
+                  throw "Releases are made from $($env:DEFAULT_BRANCH). Run this on $($env:DEFAULT_BRANCH), or leave the version empty to only build."
+              }
+
+              # Never build one commit and publish it under a tag that points at another.
+              gh api "repos/$($env:GITHUB_REPOSITORY)/git/ref/tags/v$version" --silent 2>$null
+              if ($LASTEXITCODE -eq 0) { throw "The tag v$version already exists. Pick the next version." }
+              $global:LASTEXITCODE = 0
+          }
+
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "release=$($release.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $version, release: $release"
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      # A pull request has already been through CI. A release gets the whole test suite
+      # here too, so a tag on an untested commit can't ship.
+      - name: Test before releasing
+        if: steps.version.outputs.release == 'true'
+        run: dotnet test Sprout.slnx --configuration Release
+
+      - name: Install Inno Setup
+        run: |
+          $known = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 7\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe")
+          if (-not ($known | Where-Object { Test-Path $_ })) {
+              choco install innosetup --version=$env:INNO_SETUP_VERSION --no-progress --yes
+              if ($LASTEXITCODE -ne 0) { throw "Inno Setup could not be installed ($LASTEXITCODE)." }
+          }
+
+      - name: Build the installer
+        run: ./installer/build.ps1 -Version '${{ steps.version.outputs.version }}'
+
+      - name: Try it out (install, start, close, update, uninstall)
+        run: ./installer/smoke-test.ps1 -Installer artifacts/Sprout-Setup.exe -Version '${{ steps.version.outputs.version }}'
+
+      # For reviewing a change to the installer: what a person sees. Never fails the build.
+      - name: Take pictures of the install (pull requests)
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        shell: powershell
+        run: ./installer/screenshots.ps1 -Installer artifacts/Sprout-Setup.exe -Output artifacts/pictures
+
+      - name: Keep the pictures
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: install-pictures
+          path: work/artifacts/pictures
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Keep the installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: Sprout-Setup
+          path: |
+            work/artifacts/Sprout-Setup.exe
+            work/artifacts/Sprout-Setup.exe.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Check the download, publish when releasing
+    needs: installer
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the release (and, when run by hand, its tag)
+      actions: read # fetch the installer built above
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.installer.outputs.version }}
+    steps:
+      # No checkout: this job runs nothing from the repository, it only passes the file on.
+      - name: Fetch the installer
+        run: gh run download "$GITHUB_RUN_ID" --name Sprout-Setup --dir dist
+
+      - name: Check it arrived intact
+        working-directory: dist
+        run: sha256sum --check Sprout-Setup.exe.sha256
+
+      - name: Create the release
+        if: needs.installer.outputs.release == 'true'
+        working-directory: dist
+        run: |
+          cat > notes.md <<'NOTES'
+          ## Install
+
+          Download **Sprout-Setup.exe** below and double-click it. It installs Sprout for you alone, needs no administrator rights and no .NET, and adds Sprout to the Start menu. Already have Sprout? Run the new installer over it; your settings and your plant are kept.
+
+          Windows may show "Windows protected your PC" because the installer is not code-signed yet. Choose **More info**, then **Run anyway**.
+          NOTES
+
+          flags=()
+          case "$VERSION" in *-*) flags+=(--prerelease) ;; esac
+
+          gh release create "v$VERSION" Sprout-Setup.exe Sprout-Setup.exe.sha256 \
+            --title "Sprout $VERSION" \
+            --target "$GITHUB_SHA" \
+            --notes-file notes.md \
+            --generate-notes \
+            "${flags[@]}"
