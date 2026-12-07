@@ -120,6 +120,23 @@ public class SettingsViewModelTests
     }
 
     [Fact]
+    public void A_development_build_says_that_windows_is_not_told()
+    {
+        var rig = new Rig(environment: new SettingsEnvironment { IsDevBuild = true });
+
+        rig.ViewModel.ShowStartupState(StartupState.Off);
+        Assert.Null(rig.ViewModel.StartupNote);
+
+        rig.ViewModel.StartWithWindows = true;
+        rig.ViewModel.ShowStartupState(StartupState.Off);
+
+        Assert.True(rig.Saved.StartWithWindows);
+        Assert.Contains("Development build", rig.ViewModel.StartupNote);
+        Assert.Contains("Windows isn't told", rig.ViewModel.StartupNote);
+        Assert.False(rig.ViewModel.CanOpenStartupApps);
+    }
+
+    [Fact]
     public void Simulate_mode_says_that_windows_is_not_told()
     {
         var rig = new Rig(environment: new SettingsEnvironment { IsSimulated = true });

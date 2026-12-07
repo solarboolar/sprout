@@ -17,6 +17,12 @@ internal sealed record SettingsEnvironment
     /// <summary>Sprout is running in simulate mode: the moods are made up, the settings are not.</summary>
     public bool IsSimulated { get; init; }
 
+    /// <summary>
+    /// A build made while developing. Like simulate mode, it saves "start with Windows" without
+    /// telling Windows, so a build from the source folder never becomes the startup program.
+    /// </summary>
+    public bool IsDevBuild { get; init; }
+
     /// <summary>Show the developer card (simulate mode). Dev builds, or whenever simulate mode is already on.</summary>
     public bool ShowDeveloper { get; init; }
 
@@ -434,6 +440,12 @@ internal sealed class SettingsViewModel : ObservableObject
         {
             StartupNote = _settings.StartWithWindows
                 ? "Simulate mode: the choice is saved, but Windows isn't told, so a test run never ends up in your startup."
+                : null;
+        }
+        else if (_environment.IsDevBuild)
+        {
+            StartupNote = _settings.StartWithWindows
+                ? "Development build: the choice is saved, but Windows isn't told. The installed Sprout follows it the next time it starts."
                 : null;
         }
         else if (failed)

@@ -120,7 +120,14 @@ public partial class App : Application
         _instance = SingleInstance.TryAcquire(scope);
         if (_instance is null)
         {
-            // Sprout is already running: ask it to open its flyout and leave.
+            // Sprout is already running: ask it to open its flyout and leave. The one that is
+            // running may be another copy (an older one, in another folder). Windows should
+            // still start this one at sign-in, so the startup entry is put right before leaving.
+            if (CreateStartup(simulate, BuildInfo.IsDevBuild) is WindowsStartupRegistration installed)
+            {
+                installed.Reconcile(settings.StartWithWindows);
+            }
+
             SingleInstance.SignalExisting(scope);
             Shutdown();
             return;
@@ -189,15 +196,17 @@ public partial class App : Application
         _tray.QuitRequested += Shutdown;
 
         // Settings are saved by their window the moment they change; ApplySettings then
-        // brings the running app in line. Simulate mode never tells Windows to start Sprout.
-        _startup = simulate ? new PretendStartup() : new WindowsStartupRegistration();
+        // brings the running app in line. Simulate mode and development builds never tell
+        // Windows to start Sprout.
+        _startup = CreateStartup(simulate, BuildInfo.IsDevBuild);
         _settingsWindow = new SettingsController(
             _settingsPath,
             WantsDark,
             _startup,
             simulate,
             showDeveloper: BuildInfo.IsDevBuild || settings.SimulateMode,
-            WindowIcon);
+            WindowIcon,
+            devBuild: BuildInfo.IsDevBuild);
         _settingsWindow.Changed += ApplySettings;
         _settingsWindow.WelcomeRequested += ShowWelcome;
         _settingsWindow.OpenChanged += open => TrimMemorySoon(cancel: open);
@@ -208,10 +217,10 @@ public partial class App : Application
             () => Dispatcher.BeginInvoke(OpenFlyout),
             () => Dispatcher.BeginInvoke(() => Shutdown())); // the same as Quit in the tray menu
 
-        if (_startup is WindowsStartupRegistration registration && !BuildInfo.IsDevBuild)
+        if (_startup is WindowsStartupRegistration registration)
         {
-            // Sprout.exe may have moved since the choice was made. A development build leaves
-            // the entry alone, so trying one out never repoints the installed Sprout's startup.
+            // Sprout.exe may have moved since the choice was made, or the entry may still
+            // point at another copy.
             var wanted = settings.StartWithWindows;
             Task.Run(() => registration.Reconcile(wanted));
         }
@@ -232,6 +241,15 @@ public partial class App : Application
 
         TrimMemorySoon(cancel: false);
     }
+
+    /// <summary>
+    /// Who "start with Windows" talks to. Only an installed Sprout tells Windows: simulate
+    /// mode is a trial run, and a development build must never end up as the program Windows
+    /// starts at sign-in, or take the entry away from the installed Sprout. Both still save
+    /// the choice in the settings, and the installed Sprout follows it when it next starts.
+    /// </summary>
+    internal static IStartupRegistration CreateStartup(bool simulate, bool devBuild) =>
+        simulate || devBuild ? new PretendStartup() : new WindowsStartupRegistration();
 
     /// <summary>
     /// Whether the welcome opens by itself at start: on the first run, once. Simulate mode
