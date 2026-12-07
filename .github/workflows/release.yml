@@ -3,9 +3,9 @@ name: Installer
 # Builds Sprout-Setup.exe, the one file people download to install Sprout, and tries it out
 # on a clean Windows machine: install, start, close, update, uninstall.
 #
-# - A version tag is pushed (v0.1.0): build, try, then publish a GitHub Release with the file.
+# - A version tag is pushed (v1.1.0): build, try, then publish a GitHub Release with the file.
 # - Run by hand from the Actions tab ("Run workflow"):
-#     with a version (0.1.0): the same as pushing that tag, from main
+#     with a version (1.1.0): the same as pushing that tag, from main
 #     with no version:        build and try only; the installer is kept on the run for 14 days
 # - A pull request that changes the installer or how the app is built: build and try only.
 
@@ -26,7 +26,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to release, such as 0.1.0. Leave empty to only build and try the installer."
+        description: "Version to release, such as 1.1.0. Leave empty to only build and try the installer."
         required: false
         type: string
 
@@ -75,7 +75,7 @@ jobs:
           $release = $version -ne ''
           if (-not $release) { $version = '0.0.0' }
           if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') {
-              throw "'$version' is not a version like 0.1.0 or 0.2.0-beta.1."
+              throw "'$version' is not a version like 1.1.0 or 1.2.0-beta.1."
           }
 
           if ($release -and $env:GITHUB_REF_TYPE -ne 'tag') {
@@ -149,7 +149,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write # create the release (and, when run by hand, its tag)
+      contents: write # create the release (and, when run by hand, its tag), remove the older ones
       actions: read # fetch the installer built above
     env:
       GH_TOKEN: ${{ github.token }}
@@ -185,3 +185,25 @@ jobs:
             --notes-file notes.md \
             --generate-notes \
             "${flags[@]}"
+
+      # One release at a time: once the new one is up with its installer, the older releases
+      # and their tags go, so the Releases page only ever offers the current Sprout.
+      # A pre-release is an extra for trying things out, so it removes nothing.
+      - name: Remove the older releases
+        if: needs.installer.outputs.release == 'true'
+        run: |
+          case "$VERSION" in
+            *-*) echo "v$VERSION is a pre-release, so the older releases stay."; exit 0 ;;
+          esac
+
+          if ! gh release view "v$VERSION" --json assets --jq '.assets[].name' | grep -qx 'Sprout-Setup.exe'; then
+            echo "::error::v$VERSION has no Sprout-Setup.exe attached, so nothing was removed."
+            exit 1
+          fi
+
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | while read -r tag; do
+            if [ -n "$tag" ] && [ "$tag" != "v$VERSION" ]; then
+              echo "Removing $tag"
+              gh release delete "$tag" --cleanup-tag --yes
+            fi
+          done
