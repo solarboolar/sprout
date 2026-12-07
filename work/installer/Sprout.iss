@@ -72,6 +72,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Messages]
 ; The only page before installing is the one with the desktop-shortcut box, so its button
 ; installs (see CurPageChanged below) and its text says so.
+WizardSelectTasks=Install Sprout
 SelectTasksDesc=Sprout is ready to install.
 SelectTasksLabel2=Sprout will be installed for you alone, with a shortcut in the Start menu. Click Install to continue.
 

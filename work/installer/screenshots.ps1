@@ -9,7 +9,7 @@
   It refuses to run anywhere but GitHub Actions. Pictures are a help for reviewing a change,
   not a test: when one can't be taken, the script says so and carries on.
 
-  Written for Windows PowerShell 5.1, which has the screen and UI Automation libraries built in.
+  Written for Windows PowerShell 5.1, which has the screen-capture libraries built in.
 #>
 [CmdletBinding()]
 param(
@@ -23,16 +23,47 @@ if ($env:GITHUB_ACTIONS -ne 'true') {
     throw 'This script installs and uninstalls Sprout and deletes its saved data. It only runs on GitHub Actions.'
 }
 
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;
+using System.Text;
 public static class SproutShots
 {
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+    private delegate bool EnumProc(IntPtr window, IntPtr state);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out RECT rect);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, EnumProc each, IntPtr state);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool IsWindowEnabled(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr w, StringBuilder text);
+
+    // The visible, enabled control inside the window whose text is the given one ("&Next" counts as "Next").
+    public static IntPtr FindButton(IntPtr window, string name)
+    {
+        IntPtr found = IntPtr.Zero;
+        EnumChildWindows(window, delegate(IntPtr child, IntPtr state)
+        {
+            StringBuilder text = new StringBuilder(256);
+            SendMessage(child, 0x000D /* WM_GETTEXT */, (IntPtr)text.Capacity, text);
+            if (IsWindowVisible(child) && IsWindowEnabled(child) && text.ToString().Replace("&", "") == name)
+            {
+                found = child;
+                return false;
+            }
+
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+
+    public static void Click(IntPtr button)
+    {
+        PostMessage(button, 0x00F5 /* BM_CLICK */, IntPtr.Zero, IntPtr.Zero);
+    }
 }
 '@
 [SproutShots]::SetProcessDPIAware() | Out-Null
@@ -90,17 +121,15 @@ function Save-Picture([string]$name, [IntPtr]$window = [IntPtr]::Zero) {
 }
 
 function Find-Button([IntPtr]$window, [string]$name) {
-    $element = [System.Windows.Automation.AutomationElement]::FromHandle($window)
-    $isButton = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
-    $isNamed = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
-    $both = New-Object System.Windows.Automation.AndCondition($isButton, $isNamed)
-    return $element.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $both)
+    $button = [SproutShots]::FindButton($window, $name)
+    if ($button -ne [IntPtr]::Zero) { return $button }
+    return $null
 }
 
 function Press-Button([IntPtr]$window, [string]$name) {
     $button = Find-Button $window $name
     if (-not $button) { throw "No '$name' button in the window." }
-    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    [SproutShots]::Click($button)
 }
 
 try {
