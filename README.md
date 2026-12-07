@@ -50,9 +50,9 @@ sentence, four gauges (memory, heat, battery, space) and, when something is wron
 the app responsible.
 
 <p align="center">
-  <img src="media/screenshots/flyout-thriving-light.png" width="270" alt="The flyout when everything is fine">
-  <img src="media/screenshots/flyout-wilted-light.png" width="270" alt="The flyout when memory is nearly full, naming the app using the most">
-  <img src="media/screenshots/flyout-scorched-dark.png" width="270" alt="The flyout in dark mode when the PC is working too hard">
+  <img align="top" src="media/screenshots/flyout-thriving-light.png" width="270" alt="The flyout when everything is fine">
+  <img align="top" src="media/screenshots/flyout-wilted-light.png" width="270" alt="The flyout when memory is nearly full, naming the app using the most">
+  <img align="top" src="media/screenshots/flyout-scorched-dark.png" width="270" alt="The flyout in dark mode when the PC is working too hard">
 </p>
 
 ### 2. Ask why
@@ -71,8 +71,8 @@ could be lost, and the keyboard starts on Cancel. Sprout never quits, deletes or
 runs anything on its own.
 
 <p align="center">
-  <img src="media/screenshots/confirm-restart.png" width="330" alt="The confirm dialog for restarting an app: what happens, what could be lost">
-  <img src="media/screenshots/confirm-clean-up-command.png" width="330" alt="The confirm dialog for a clean-up command, showing the exact command first">
+  <img align="top" src="media/screenshots/confirm-restart.png" width="330" alt="The confirm dialog for restarting an app: what happens, what could be lost">
+  <img align="top" src="media/screenshots/confirm-clean-up-command.png" width="330" alt="The confirm dialog for a clean-up command, showing the exact command first">
 </p>
 
 ## The rest of the app
