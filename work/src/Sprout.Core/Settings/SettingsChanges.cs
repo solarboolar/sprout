@@ -21,6 +21,7 @@ public enum SettingsChange
     CleanupScanFolders = 1 << 7,
     LocalSharing = 1 << 8,
     SimulateMode = 1 << 9,
+    PlantMovement = 1 << 10,
 }
 
 /// <summary>
@@ -39,6 +40,7 @@ public static class SettingsChanges
         Note(ref change, SettingsChange.StartWithWindows, before.StartWithWindows != after.StartWithWindows);
         Note(ref change, SettingsChange.Hotkey, before.Hotkey != after.Hotkey);
         Note(ref change, SettingsChange.Appearance, before.Appearance != after.Appearance);
+        Note(ref change, SettingsChange.PlantMovement, before.PlantMovement != after.PlantMovement);
         Note(ref change, SettingsChange.Nudges, before.Nudges != after.Nudges);
         Note(ref change, SettingsChange.LocalSharing, before.LocalSharingEnabled != after.LocalSharingEnabled);
         Note(ref change, SettingsChange.SimulateMode, before.SimulateMode != after.SimulateMode);

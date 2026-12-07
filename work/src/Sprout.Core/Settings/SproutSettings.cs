@@ -51,6 +51,9 @@ public sealed record SproutSettings
 
     public Appearance Appearance { get; init; } = Appearance.System;
 
+    /// <summary>How much the plant moves while it is on screen, or not at all.</summary>
+    public PlantMovement PlantMovement { get; init; } = PlantMovement.Gentle;
+
     public Thresholds Thresholds { get; init; } = new();
 
     /// <summary>Folders the user chose to scan for developer leftovers (node_modules, bin/obj, .venv).</summary>

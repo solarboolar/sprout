@@ -140,7 +140,7 @@ public partial class App : Application
 
         _plantName = settings.PlantName;
         var nudges = new NudgePause(SystemClock.Instance);
-        _viewModel = new FlyoutViewModel(settings.PlantName, _sprites.Sprite) { IsSimulated = simulate };
+        _viewModel = new FlyoutViewModel(settings.PlantName, _sprites.Sprite) { IsSimulated = simulate, Movement = settings.PlantMovement };
         _tray = new TrayController(_sprites, nudges, settings.PlantName, simulate);
         _flyout = new FlyoutWindow(_viewModel, _tray.IconRect, WantsDark, options.KeepOpen);
 
@@ -525,6 +525,11 @@ public partial class App : Application
         {
             RegisterHotkey(updated);
             _settingsWindow?.ShowHotkeyProblem(_hotkeyProblem);
+        }
+
+        if (changed.HasFlag(SettingsChange.PlantMovement) && _viewModel is { } flyout)
+        {
+            flyout.Movement = updated.PlantMovement;
         }
 
         if (changed.HasFlag(SettingsChange.Appearance))

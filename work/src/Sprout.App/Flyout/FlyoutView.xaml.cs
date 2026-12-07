@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using Sprout.Core.Moods;
+using Sprout.Core.Settings;
 
 namespace Sprout.App.Flyout;
 
@@ -18,6 +19,7 @@ internal partial class FlyoutView : UserControl
 
     private bool _idleRunning;
     private Mood? _idleMood;
+    private PlantMovement _idleMovement;
     private FlyoutViewModel? _viewModel;
 
     public FlyoutView()
@@ -77,7 +79,14 @@ internal partial class FlyoutView : UserControl
         ClearAnimations();
     }
 
-    private static bool AnimationsAllowed => SystemParameters.ClientAreaAnimation;
+    /// <summary>The setting for how much the plant moves; gentle when there is nothing to ask.</summary>
+    private PlantMovement Movement => _viewModel?.Movement ?? PlantMovement.Gentle;
+
+    /// <summary>
+    /// The plant stays still when the user chose that in Settings, and when Windows'
+    /// own "animation effects" switch is off.
+    /// </summary>
+    private bool AnimationsAllowed => Movement != PlantMovement.Off && SystemParameters.ClientAreaAnimation;
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
@@ -95,13 +104,20 @@ internal partial class FlyoutView : UserControl
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (!_idleRunning || _viewModel is null || _viewModel.State.Mood == _idleMood)
+        if (!_idleRunning || _viewModel is null)
+        {
+            return;
+        }
+
+        var moodChanged = _viewModel.State.Mood != _idleMood;
+        if (!moodChanged && _viewModel.Movement == _idleMovement)
         {
             return;
         }
 
         // The mood changed while the flyout is open: a quick fade, then the new mood's movement.
-        if (AnimationsAllowed)
+        // A change of the movement setting alone just starts the new movement.
+        if (moodChanged && AnimationsAllowed)
         {
             Character.BeginAnimation(OpacityProperty, Tween(0.35, 1, 0.3, repeat: false));
         }
@@ -113,21 +129,20 @@ internal partial class FlyoutView : UserControl
     {
         ClearAnimations();
         _idleMood = _viewModel?.State.Mood;
+        _idleMovement = Movement;
         if (!AnimationsAllowed || _idleMood is not { } mood)
         {
             return;
         }
 
+        if (IdleSway.For(mood, _idleMovement) is { } sway)
+        {
+            Sway.BeginAnimation(SkewTransform.AngleXProperty, sway.ToAnimation(FramesPerSecond));
+            return;
+        }
+
         switch (mood)
         {
-            case Mood.Thriving:
-                Sway.BeginAnimation(SkewTransform.AngleXProperty, Tween(-3, 3, 2.6));
-                break;
-
-            case Mood.Wilted:
-                Sway.BeginAnimation(SkewTransform.AngleXProperty, Tween(-1.5, 1.5, 4.0));
-                break;
-
             case Mood.Scorched:
                 // Panting: quick, shallow breaths.
                 Breathe.BeginAnimation(ScaleTransform.ScaleYProperty, Tween(1, 1.035, 0.55));
@@ -136,10 +151,6 @@ internal partial class FlyoutView : UserControl
             case Mood.Drowsy:
                 // Dozing: slow, deep breaths.
                 Breathe.BeginAnimation(ScaleTransform.ScaleYProperty, Tween(1, 1.045, 3.2));
-                break;
-
-            case Mood.RootBound:
-                Sway.BeginAnimation(SkewTransform.AngleXProperty, Tween(-1, 1, 1.8));
                 break;
         }
     }

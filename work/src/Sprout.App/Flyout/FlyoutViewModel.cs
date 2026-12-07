@@ -6,6 +6,7 @@ using Sprout.App.Health;
 using Sprout.Core.Actions;
 using Sprout.Core.Growth;
 using Sprout.Core.Moods;
+using Sprout.Core.Settings;
 
 namespace Sprout.App.Flyout;
 
@@ -22,6 +23,7 @@ internal sealed class FlyoutViewModel : ObservableObject
     private readonly Func<GrowthStage, Mood, ImageSource?> _spriteFor;
     private ProblemSnooze? _snooze;
     private bool _problemHidden;
+    private PlantMovement _movement = PlantMovement.Gentle;
 
     /// <param name="spriteFor">Finds the character's picture; null in tests that don't care about art.</param>
     public FlyoutViewModel(string plantName, Func<GrowthStage, Mood, ImageSource?>? spriteFor = null)
@@ -60,6 +62,13 @@ internal sealed class FlyoutViewModel : ObservableObject
 
     /// <summary>Simulate mode: the readings are made up, and the flyout says so.</summary>
     public bool IsSimulated { get; init; }
+
+    /// <summary>How much the character moves (the setting). The view follows a change at once.</summary>
+    public PlantMovement Movement
+    {
+        get => _movement;
+        set => SetProperty(ref _movement, value);
+    }
 
     /// <summary>Bottom-right corner: the hotkey, or why it isn't working.</summary>
     public string FooterNote { get; private set; } = string.Empty;

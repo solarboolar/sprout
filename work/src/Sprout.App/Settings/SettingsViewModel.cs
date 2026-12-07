@@ -105,6 +105,12 @@ internal sealed class SettingsViewModel : ObservableObject
             AppearanceChoice("Light", Appearance.Light),
             AppearanceChoice("Dark", Appearance.Dark),
         ];
+        MovementOptions =
+        [
+            MovementChoice("Off", PlantMovement.Off),
+            MovementChoice("Gentle", PlantMovement.Gentle),
+            MovementChoice("Lively", PlantMovement.Lively),
+        ];
         ReminderOptions =
         [
             ReminderChoice("Less often each time", ReminderPace.LessOften),
@@ -232,6 +238,9 @@ internal sealed class SettingsViewModel : ObservableObject
     // ---- appearance -------------------------------------------------------------------------
 
     public IReadOnlyList<ChoiceOption> AppearanceOptions { get; }
+
+    /// <summary>How much the plant moves in the flyout: not at all, a little, or more.</summary>
+    public IReadOnlyList<ChoiceOption> MovementOptions { get; }
 
     // ---- nudges -----------------------------------------------------------------------------
 
@@ -768,6 +777,12 @@ internal sealed class SettingsViewModel : ObservableObject
         () => _settings.Appearance == appearance,
         () => Edit(settings => settings with { Appearance = appearance }));
 
+    private ChoiceOption MovementChoice(string label, PlantMovement movement) => new(
+        label,
+        "Movement",
+        () => _settings.PlantMovement == movement,
+        () => Edit(settings => settings with { PlantMovement = movement }));
+
     private ChoiceOption ReminderChoice(string label, ReminderPace pace) => new(
         label,
         "Reminders",
@@ -780,7 +795,7 @@ internal sealed class SettingsViewModel : ObservableObject
     private void Refresh()
     {
         OnPropertyChanged(string.Empty);
-        foreach (var option in AppearanceOptions.Concat(GapOptions).Concat(ReminderOptions))
+        foreach (var option in AppearanceOptions.Concat(MovementOptions).Concat(GapOptions).Concat(ReminderOptions))
         {
             option.Refresh();
         }

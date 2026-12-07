@@ -255,6 +255,24 @@ public class SettingsViewModelTests
     }
 
     [Fact]
+    public void How_much_the_plant_moves_is_one_of_three_and_saved_when_picked()
+    {
+        var rig = new Rig();
+        Assert.Equal(["Off", "Gentle", "Lively"], rig.ViewModel.MovementOptions.Select(option => option.Label));
+        Assert.Equal([false, true, false], rig.ViewModel.MovementOptions.Select(option => option.IsSelected));
+
+        rig.ViewModel.MovementOptions[0].IsSelected = true;
+
+        Assert.Equal(PlantMovement.Off, rig.Saved.PlantMovement);
+        Assert.Equal([true, false, false], rig.ViewModel.MovementOptions.Select(option => option.IsSelected));
+        Assert.Equal(Appearance.System, rig.Saved.Appearance); // nothing else was touched
+
+        rig.ViewModel.MovementOptions[2].IsSelected = true;
+        Assert.Equal(PlantMovement.Lively, rig.Saved.PlantMovement);
+        Assert.Equal(2, rig.Saves);
+    }
+
+    [Fact]
     public void Nudge_switches_gap_and_pace_are_saved()
     {
         var rig = new Rig();
