@@ -175,6 +175,12 @@
                         <TextBlock Text="Appearance" Style="{StaticResource Heading}" />
                         <ItemsControl Margin="0,10,0,-6" ItemsSource="{Binding AppearanceOptions}" ItemTemplate="{StaticResource Choice}"
                                       ItemsPanel="{StaticResource Wrapping}" IsTabStop="False" AutomationProperties.Name="Appearance" />
+
+                        <TextBlock Margin="0,14,0,6" Text="How much the plant moves" />
+                        <ItemsControl Margin="0,0,0,-6" ItemsSource="{Binding MovementOptions}" ItemTemplate="{StaticResource Choice}"
+                                      ItemsPanel="{StaticResource Wrapping}" IsTabStop="False" AutomationProperties.Name="How much the plant moves" />
+                        <TextBlock Style="{StaticResource Small}" Margin="0,10,0,0"
+                                   Text="Off keeps the plant still, also when you pat it." />
                     </StackPanel>
                 </Border>
 
