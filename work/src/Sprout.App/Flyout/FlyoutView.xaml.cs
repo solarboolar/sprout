@@ -118,16 +118,14 @@ internal partial class FlyoutView : UserControl
             return;
         }
 
+        if (IdleSway.For(mood) is { } sway)
+        {
+            Sway.BeginAnimation(SkewTransform.AngleXProperty, sway.ToAnimation(FramesPerSecond));
+            return;
+        }
+
         switch (mood)
         {
-            case Mood.Thriving:
-                Sway.BeginAnimation(SkewTransform.AngleXProperty, Tween(-3, 3, 2.6));
-                break;
-
-            case Mood.Wilted:
-                Sway.BeginAnimation(SkewTransform.AngleXProperty, Tween(-1.5, 1.5, 4.0));
-                break;
-
             case Mood.Scorched:
                 // Panting: quick, shallow breaths.
                 Breathe.BeginAnimation(ScaleTransform.ScaleYProperty, Tween(1, 1.035, 0.55));
@@ -136,10 +134,6 @@ internal partial class FlyoutView : UserControl
             case Mood.Drowsy:
                 // Dozing: slow, deep breaths.
                 Breathe.BeginAnimation(ScaleTransform.ScaleYProperty, Tween(1, 1.045, 3.2));
-                break;
-
-            case Mood.RootBound:
-                Sway.BeginAnimation(SkewTransform.AngleXProperty, Tween(-1, 1, 1.8));
                 break;
         }
     }
