@@ -63,9 +63,9 @@ Either:
   on `main`.
 
 The workflow then runs every test, builds the installer, tries it out (below) and publishes
-a GitHub Release named after the version with `Sprout-Setup.exe` attached. The download
-link in the top README always points at the newest release. A version with a suffix, such
-as `0.2.0-beta.1`, is published as a pre-release and does not become "latest".
+a GitHub Release named after the version with `Sprout-Setup.exe` attached. The top README
+sends people to the Releases page, where the newest release is listed first. A version with
+a suffix, such as `0.2.0-beta.1`, is published as a pre-release and does not become "latest".
 
 Running the workflow with no version only builds and tries the installer, and keeps it on
 the run's page for 14 days. Pull requests that change the installer do the same.

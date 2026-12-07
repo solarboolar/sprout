@@ -38,6 +38,7 @@ D:\Projects\Sprout\
   plan/
     README.md
     docs/               # PLAN.md, PROJECT.md, PROMPTS.md, REA.md
+  media/                # README pictures, social images and the media kit (pitch, post outlines)
   work/
     Sprout.slnx         # solution (XML format)
     Directory.Build.props
